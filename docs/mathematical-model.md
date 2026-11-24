@@ -968,6 +968,38 @@ Um produto que nunca precisa produzir não recebe a desigualdade. A restrição 
 - No LP só de f2, em `PRP1_C20_P8_V5_T12_S1` e `PRP22_C20_P8_V5_T12_S3`, o custo de setup passou de 3.995 e 3.494 para 5.382 e 4.874, contra 5.600 e 5.100 do MIP (a diferença para o MIP caiu de cerca de 30% para cerca de 4%).
 - Atua no MIP completo, nas etapas restritas da matheurística e na relaxação usada para os targets (`target_generation.formulation.first_need_setup_cuts`). O padrão é ligado.
 
+## Reformulação facility location (`solver.facility_location`)
+
+### Motivação
+
+Nas execuções com os targets regenerados, o limite inferior do CPLEX fica em média $1{,}53$ vez o PL da raiz e o gap final em cerca de 40\%. Num diagnóstico de decomposição (setups inteiros e rotas relaxadas, e o inverso), a integralidade dos setups explicou quase todo o salto entre o PL e o limite; a das rotas, quase nada. A reformulação de dimensionamento de lotes por *facility location* ataca essa parte.
+
+### Requisitos líquidos
+
+Cada cliente consome primeiro o próprio estoque inicial. O que ainda precisa chegar a ele até o período $s$ é $\max\bigl(0,\ \sum_{\tau \le s} d_{pi\tau} - I^0_{pi}\bigr)$ e seus incrementos por período são $n^{c}_{pis}\ge 0$. Somados sobre os clientes e reduzidos do estoque inicial da planta, os incrementos do requisito acumulado são
+
+$$n^{e}_{ps} = \Delta_s \max\Bigl(0,\ \sum_i \max\bigl(0, \textstyle\sum_{\tau\le s} d_{pi\tau} - I^0_{pi}\bigr) - I^0_{p0}\Bigr),$$
+
+a quantidade mínima que precisa ser produzida em cada período (`net_requirements` em `src/solvers/_solver_common.py`; o primeiro período com $n^e_{ps}>0$ é o de `first_need_periods`).
+
+### Modo `echelon`
+
+Variáveis $w_{pts}\ge 0$, com $t \le s$: parte da produção do período $t$ usada no requisito do período $s$.
+
+$$\sum_{t \le s} w_{pts} = n^{e}_{ps}, \qquad w_{pts} \le n^{e}_{ps}\, y_{pt}, \qquad \sum_{s \ge t} w_{pts} \le x_{pt}.$$
+
+### Modo `customer`
+
+Variáveis $w_{pits}\ge 0$ (requisito do cliente $i$) e $w^0_{pis}\ge 0$ (parte atendida pelo estoque inicial da planta):
+
+$$\sum_{t \le s} w_{pits} + w^0_{pis} = n^{c}_{pis}, \qquad w_{pits} \le n^{c}_{pis}\, y_{pt}, \qquad \sum_{i,\,s \ge t} w_{pits} \le x_{pt}, \qquad \sum_{i,s} w^0_{pis} \le I^0_{p0}.$$
+
+### Validade
+
+Toda solução inteira admite essa alocação: as unidades produzidas no período $t$ saem do estoque da planta na ordem de produção (primeiro a entrar, primeiro a sair) e as unidades entregues a um cliente cobrem a demanda dele na mesma ordem. Cada unidade usada no período $s$ foi produzida em $t \le s$, e só há produção em $t$ se $y_{pt}=1$. As desigualdades cortam apenas setups fracionários, então o ótimo do MIP não muda. O modo `customer` tem cerca de $P\cdot N\cdot T(T+1)/2$ variáveis, contra $P\cdot T(T+1)/2$ do `echelon`.
+
+Os valores são `none` (padrão), `echelon` e `customer`. A opção só vale para o MIP completo: não é criada quando o plano de produção já está fixo nem nos estágios restritos da matheurística (`arc_order` ou perfil de roteamento), cujo efeito não foi medido. Enquanto está em `none` ela não entra no fingerprint dos experimentos, para não invalidar resultados anteriores.
+
 ## Chave `optimize_f1`
 
 Com `solver.goal_programming.optimize_f1 = false` e `solver.multiobjective = true`, o custo de produção `f^1` sai do critério. Sem atraso, a produção total de cada produto não pode ficar abaixo de

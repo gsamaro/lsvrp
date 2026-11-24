@@ -40,6 +40,7 @@ class Config:
             "aggregate_vehicles": False,
             "symmetric_routes": False,
             "first_need_setup_cuts": True,
+            "facility_location": "none",
             "objective_scale": 1.0,
             "total_time_budget": False,
             "polishing": {"after_seconds": None},
@@ -264,6 +265,10 @@ class Config:
         cls._validate_bool(
             solver["first_need_setup_cuts"], "config.solver.first_need_setup_cuts"
         )
+        if solver["facility_location"] not in {"none", "echelon", "customer"}:
+            raise ValueError(
+                "config.solver.facility_location deve ser none, echelon ou customer"
+            )
         if solver["symmetric_routes"] and not solver["aggregate_vehicles"]:
             raise ValueError(
                 "config.solver.symmetric_routes exige config.solver.aggregate_vehicles"

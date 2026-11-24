@@ -251,6 +251,27 @@ def first_need_periods(problem: ProblemData, tolerance=1e-9):
     return first
 
 
+def net_requirements(problem: ProblemData, tolerance=1e-9):
+    """Net production requirements per period for the facility-location reinforcement.
+
+    A customer first consumes its own initial stock, so what it still needs by
+    period ``s`` is ``max(0, accumulated demand - initial stock)``; its increments
+    are the per-period requirements ``customer[p, i, s]``. Summed over customers and
+    reduced by the plant's initial stock, the accumulated requirement is the least
+    total production up to ``s`` (the quantity behind ``first_need_periods``);
+    its increments are ``echelon[p, s]``. Both are non-negative.
+    """
+    demand = np.asarray(problem.d_p_i_t, dtype=float)  # product x customer x period
+    initial = np.asarray(problem.I_p_i_0, dtype=float)  # product x (plant + customers)
+    own = np.maximum(0.0, np.cumsum(demand, axis=2) - initial[:, 1:, None])
+    customer = np.diff(own, axis=2, prepend=0.0)
+    pooled = np.maximum(0.0, own.sum(axis=1) - initial[:, 0, None])
+    echelon = np.diff(pooled, axis=1, prepend=0.0)
+    customer[customer < tolerance] = 0.0
+    echelon[echelon < tolerance] = 0.0
+    return echelon, customer
+
+
 def trim_surplus(problem: ProblemData, variables, tolerance=1e-9):
     """Remove the stock left at the end of the horizon from a feasible plan.
 

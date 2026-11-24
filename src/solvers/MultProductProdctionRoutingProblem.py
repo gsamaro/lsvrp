@@ -41,6 +41,7 @@ from src.solvers._solver_common import (
     effective_goal_weights,
     evaluate_configured_objective,
     first_need_periods,
+    net_requirements,
     goal_start_values,
     minimum_production_totals,
     optimize_f1_enabled,
@@ -143,6 +144,10 @@ class MultProductProdctionRoutingProblem:
                 "solver", "first_need_setup_cuts", default=True
             )
         self.first_need_setup_cuts = bool(requested)
+        mode = map.get("facility_location")
+        if mode is None:
+            mode = Config.get_nested("solver", "facility_location", default="none")
+        self.facility_location = str(mode)
         self.goal_weight = [
             float(w) for w in effective_goal_weights(self.weight, self.optimize_f1)
         ]
@@ -496,6 +501,72 @@ class MultProductProdctionRoutingProblem:
                 ctname=f"FIRST_NEED_SETUP_p_{p}_l_{first[p]}",
             )
         return True
+
+    def createFacilityLocation(self):
+        """Facility-location reformulation of the lot sizing (``solver.facility_location``).
+
+        ``W[p,t,s]`` is the part of the production of period ``t`` used for the net
+        requirement of period ``s >= t`` (``echelon``, summed over customers), or
+        ``W[p,i,t,s]`` the part used for the requirement of customer ``i``
+        (``customer``). Each requirement is covered by production of earlier
+        periods, ``W <= requirement * Y`` ties the use of a period to its setup and
+        the use of a period cannot exceed its production. Every integer solution
+        has such an allocation (first-in first-out over the plant stock and over each
+        customer's stock), so the constraints are valid and only cut fractional
+        setups. Skipped when the setups are already fixed by a plan and in the
+        restricted stages of the matheuristic (arc order or routing profile).
+        """
+        mode = self.facility_location
+        restricted = self.arc_order is not None or bool(self.routing_profile)
+        if mode == "none" or self.fixed_plan is not None or restricted:
+            # Only the full MIP: its effect on the restricted stages of the
+            # matheuristic has not been measured, and they have their own option.
+            return "none"
+        echelon, customer = net_requirements(ProblemData.from_map(self.data))
+        model = self.model
+        for p in range(self.p):
+            if mode == "echelon":
+                use = {t: [] for t in range(self.t)}
+                for s in range(self.t):
+                    need = float(echelon[p, s])
+                    if need <= 0:
+                        continue
+                    parts = []
+                    for t in range(s + 1):
+                        w = model.continuous_var(lb=0, name=f"FL_W_p_{p}_t_{t}_s_{s}")
+                        model.add_constraint(w <= need * model.Y_p_t[p, t], ctname=f"FL_Y_p_{p}_t_{t}_s_{s}")
+                        parts.append(w)
+                        use[t].append(w)
+                    model.add_constraint(model.sum(parts) == need, ctname=f"FL_COVER_p_{p}_s_{s}")
+                for t in range(self.t):
+                    if use[t]:
+                        model.add_constraint(model.sum(use[t]) <= model.X_p_t[p, t], ctname=f"FL_X_p_{p}_t_{t}")
+            else:
+                use = {t: [] for t in range(self.t)}
+                plant_stock = float(self.I_p_i_0[p][0])
+                from_stock = []
+                for i in range(1, self.i):
+                    for s in range(self.t):
+                        need = float(customer[p, i - 1, s])
+                        if need <= 0:
+                            continue
+                        parts = []
+                        for t in range(s + 1):
+                            w = model.continuous_var(lb=0, name=f"FL_W_p_{p}_i_{i}_t_{t}_s_{s}")
+                            model.add_constraint(w <= need * model.Y_p_t[p, t], ctname=f"FL_Y_p_{p}_i_{i}_t_{t}_s_{s}")
+                            parts.append(w)
+                            use[t].append(w)
+                        if plant_stock > 0:
+                            w0 = model.continuous_var(lb=0, name=f"FL_W0_p_{p}_i_{i}_s_{s}")
+                            parts.append(w0)
+                            from_stock.append(w0)
+                        model.add_constraint(model.sum(parts) == need, ctname=f"FL_COVER_p_{p}_i_{i}_s_{s}")
+                for t in range(self.t):
+                    if use[t]:
+                        model.add_constraint(model.sum(use[t]) <= model.X_p_t[p, t], ctname=f"FL_X_p_{p}_t_{t}")
+                if from_stock:
+                    model.add_constraint(model.sum(from_stock) <= plant_stock, ctname=f"FL_STOCK_p_{p}")
+        return mode
 
     def createMinimumProduction(self):
         """Fix each product's total production at the least that serves the demand.
@@ -1935,6 +2006,7 @@ class MultProductProdctionRoutingProblem:
             self.log.debug("Desigualdades lógicas de Coelho (15)-(17) criadas")
         self.applied_features["minimum_production"] = self.createMinimumProduction()
         self.applied_features["first_need_setup_cuts"] = self.createFirstNeedSetups()
+        self.applied_features["facility_location"] = self.createFacilityLocation()
         self.applied_features["hc1"] = self.createVehicleSymmetryBreaking()
         if self.applied_features["hc1"]:
             self.log.debug("Quebra de simetria VC + HC1 criada")
