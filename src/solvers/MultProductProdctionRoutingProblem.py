@@ -148,6 +148,7 @@ class MultProductProdctionRoutingProblem:
         if mode is None:
             mode = Config.get_nested("solver", "facility_location", default="none")
         self.facility_location = str(mode)
+        self.aggregated_flow = self._resolve_aggregated_flow(map)
         self.goal_weight = [
             float(w) for w in effective_goal_weights(self.weight, self.optimize_f1)
         ]
@@ -276,6 +277,25 @@ class MultProductProdctionRoutingProblem:
             )
         )
 
+    def _resolve_aggregated_flow(self, map):
+        """Whether the directed restricted stage carries one total load per arc.
+
+        With the arcs fixed forward along a common customer order the network has no
+        cycle and the direction is known, so a single flow ``F`` (the load on board,
+        all products together) replaces ``R`` per product: capacity only needs the
+        sum, and a nonnegative flow on an acyclic network splits back into the
+        products. ``R`` is rebuilt after solving, from the routes and deliveries.
+        """
+        requested = map.get("aggregated_flow")
+        if requested is None:
+            requested = Config.get_nested("solver", "aggregated_flow", default=False)
+        return bool(
+            requested
+            and self.arc_order is not None
+            and not self.symmetric_routes
+            and self.fixed_plan is None
+        )
+
     def _resolve_symmetric_routes(self, map):
         """Decide whether routes use undirected edges instead of directed arcs.
 
@@ -346,19 +366,34 @@ class MultProductProdctionRoutingProblem:
             self.model.Z_v_i_k_t = ZeroArcDict()
             self._create_symmetric_variables()
         else:
-            self.model.R_p_v_i_k_t = ZeroArcDict(
-                self.model.continuous_var_dict(
-                    (
-                        (p, v, i, k, t)
-                        for p in range(self.p)
-                        for v in range(self.v_model)
-                        for t in range(self.t)
-                        for i, k in self.arcs_by_period[t]
-                    ),
-                    lb=0,
-                    name="R",
+            if self.aggregated_flow:
+                self.model.R_p_v_i_k_t = ZeroArcDict()
+                self.model.F_v_i_k_t = ZeroArcDict(
+                    self.model.continuous_var_dict(
+                        (
+                            (v, i, k, t)
+                            for v in range(self.v_model)
+                            for t in range(self.t)
+                            for i, k in self.arcs_by_period[t]
+                        ),
+                        lb=0,
+                        name="F",
+                    )
                 )
-            )
+            else:
+                self.model.R_p_v_i_k_t = ZeroArcDict(
+                    self.model.continuous_var_dict(
+                        (
+                            (p, v, i, k, t)
+                            for p in range(self.p)
+                            for v in range(self.v_model)
+                            for t in range(self.t)
+                            for i, k in self.arcs_by_period[t]
+                        ),
+                        lb=0,
+                        name="R",
+                    )
+                )
             keys = [
                 (v, i, k, t)
                 for v in range(self.v_model)
@@ -671,6 +706,18 @@ class MultProductProdctionRoutingProblem:
         warm_start = self.model.new_solution()
         if self.symmetric_routes:
             self._set_symmetric_start(warm_start, values)
+        if self.aggregated_flow and "R" in values:
+            # The start carries the load of each product; the model keeps their sum.
+            loads = aggregate_vehicle_axis("R", values["R"])
+            if isinstance(loads, dict):
+                total = {}
+                for (p, i, k, t), value in loads.items():
+                    total[(i, k, t)] = total.get((i, k, t), 0.0) + float(value)
+            else:
+                summed = np.asarray(loads, dtype=float).sum(axis=0)
+                total = {tuple(key): float(summed[tuple(key)]) for key in np.argwhere(summed != 0)}
+            for (v, i, k, t), variable in self.model.F_v_i_k_t.items():
+                warm_start.add_var_value(variable, total.get((i, k, t), 0.0))
         for name, mapping in (
             ("X", self.model.X_p_t),
             ("Y", self.model.Y_p_t),
@@ -947,6 +994,24 @@ class MultProductProdctionRoutingProblem:
                     )
 
     def createVehiclePreventTransshipmentIntermediateNodes(self):
+        if self.aggregated_flow:
+            for v in range(self.v_model):
+                for t in range(self.t):
+                    for k in range(1, self.i):
+                        incoming = self.model.sum(
+                            self.model.F_v_i_k_t[v, i, k, t] for i in self.incoming[t][k]
+                        )
+                        outgoing = self.model.sum(
+                            self.model.F_v_i_k_t[v, k, j, t] for j in self.outgoing[t][k]
+                        )
+                        delivered = self.model.sum(
+                            self.model.Q_p_v_i_t[p, v, k, t] for p in range(self.p)
+                        )
+                        self.model.add_constraint(
+                            incoming - outgoing == delivered,
+                            ctname=f"EQ_7_F_v_{v}_k_{k}_t_{t}",
+                        )
+            return
         for p in range(self.p):
             for v in range(self.v_model):
                 for t in range(self.t):
@@ -965,6 +1030,28 @@ class MultProductProdctionRoutingProblem:
                         )
 
     def createEliminationSubroutes(self):
+        if self.aggregated_flow:
+            for t in range(self.t):
+                out_of_plant = self.model.sum(
+                    self.model.F_v_i_k_t[v, 0, k, t]
+                    for v in range(self.v_model)
+                    for k in range(1, self.k)
+                )
+                into_plant = self.model.sum(
+                    self.model.F_v_i_k_t[v, i, 0, t]
+                    for v in range(self.v_model)
+                    for i in range(1, self.i)
+                )
+                delivered = self.model.sum(
+                    self.model.Q_p_v_i_t[p, v, l, t]
+                    for p in range(self.p)
+                    for v in range(self.v_model)
+                    for l in range(1, self.i)
+                )
+                self.model.add_constraint(
+                    out_of_plant - into_plant == delivered, ctname=f"EQ_8_F_t_{t}"
+                )
+            return
         for p in range(self.p):
             for t in range(self.t):
                 r8_a = self.model.sum(
@@ -987,6 +1074,16 @@ class MultProductProdctionRoutingProblem:
                 )
 
     def createVehicleLoadCapacityDelimited(self):
+        if self.aggregated_flow:
+            for v in range(self.v_model):
+                for t in range(self.t):
+                    for i, k in self.arcs_by_period[t]:
+                        self.model.add_constraint(
+                            self.model.F_v_i_k_t[v, i, k, t]
+                            <= self.C * self.model.Z_v_i_k_t[v, i, k, t],
+                            ctname=f"EQ_9_F_v_{v}_i_{i}_k_{k}_t_{t}",
+                        )
+            return
         for v in range(self.v_model):
             for t in range(self.t):
                 for i, k in self.arcs_by_period[t]:
@@ -1304,6 +1401,9 @@ class MultProductProdctionRoutingProblem:
                     value = float(solution.get_value(variable))
                     if value != 0:
                         values[name][key] = value
+            if self.aggregated_flow:
+                # One load per arc in the model: split it back into the products.
+                values["R"] = self._route_flows(values["Z"], values["Q"])
         if self.eta:
             values["eta"] = np.zeros((self.v, self.i, self.t), dtype=float)
             for key, variable in self.eta.items():
@@ -1542,6 +1642,7 @@ class MultProductProdctionRoutingProblem:
                 "Q_p_v_i_t",
                 "R_p_v_i_k_t",
                 "Z_v_i_k_t",
+                *(("F_v_i_k_t",) if self.aggregated_flow else ()),
             ):
                 source = getattr(original_model, attr)
                 rebound = {
@@ -2007,6 +2108,7 @@ class MultProductProdctionRoutingProblem:
         self.applied_features["minimum_production"] = self.createMinimumProduction()
         self.applied_features["first_need_setup_cuts"] = self.createFirstNeedSetups()
         self.applied_features["facility_location"] = self.createFacilityLocation()
+        self.applied_features["aggregated_flow"] = self.aggregated_flow
         self.applied_features["hc1"] = self.createVehicleSymmetryBreaking()
         if self.applied_features["hc1"]:
             self.log.debug("Quebra de simetria VC + HC1 criada")

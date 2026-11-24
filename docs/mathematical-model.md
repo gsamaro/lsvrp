@@ -998,7 +998,27 @@ $$\sum_{t \le s} w_{pits} + w^0_{pis} = n^{c}_{pis}, \qquad w_{pits} \le n^{c}_{
 
 Toda solução inteira admite essa alocação: as unidades produzidas no período $t$ saem do estoque da planta na ordem de produção (primeiro a entrar, primeiro a sair) e as unidades entregues a um cliente cobrem a demanda dele na mesma ordem. Cada unidade usada no período $s$ foi produzida em $t \le s$, e só há produção em $t$ se $y_{pt}=1$. As desigualdades cortam apenas setups fracionários, então o ótimo do MIP não muda. O modo `customer` tem cerca de $P\cdot N\cdot T(T+1)/2$ variáveis, contra $P\cdot T(T+1)/2$ do `echelon`.
 
-Os valores são `none` (padrão), `echelon` e `customer`. A opção só vale para o MIP completo: não é criada quando o plano de produção já está fixo nem nos estágios restritos da matheurística (`arc_order` ou perfil de roteamento), cujo efeito não foi medido. Enquanto está em `none` ela não entra no fingerprint dos experimentos, para não invalidar resultados anteriores.
+Os valores são `none` (padrão), `echelon` e `customer`. A opção só vale para o MIP completo: não é criada quando o plano de produção já está fixo nem nos estágios restritos da matheurística (`arc_order` ou perfil de roteamento), cujo efeito não foi medido e que têm a opção própria `aggregated_flow`. Enquanto está em `none` ela não entra no fingerprint dos experimentos, para não invalidar resultados anteriores.
+
+## Fluxo agregado no estágio restrito (`solver.aggregated_flow`)
+
+No estágio restrito da matheurística os arcos seguem a ordem do TSP, de modo que a rede é acíclica e o sentido de cada arco é conhecido. O modelo orientado carrega uma variável de carga por produto, $R_{pikt}$, e usa as equações
+
+- conservação por produto em cada cliente: $\sum_{j} R_{pjkt} - \sum_{j} R_{pkjt} = q_{pkt}$;
+- balanço por produto na planta;
+- capacidade: $\sum_p R_{pikt} \le C\, z_{ikt}$.
+
+Com `aggregated_flow = true` essas variáveis são trocadas por uma única carga $F_{ikt} = \sum_p R_{pikt}$, com
+
+$$\sum_{j} F_{jkt} - \sum_{j} F_{kjt} = \sum_p q_{pkt}, \qquad \sum_k F_{0kt} - \sum_i F_{i0t} = \sum_{p,l} q_{plt}, \qquad F_{ikt} \le C\, z_{ikt}.$$
+
+### Equivalência
+
+Todo fluxo $F \ge 0$ numa rede acíclica se decompõe em caminhos que saem da planta e terminam em clientes; rotulando as unidades absorvidas em cada cliente com os produtos que ele recebe, obtém-se $R_{pikt}$ não negativo com a conservação por produto. Como $R$ não tem limite superior por produto no modelo, nenhuma desigualdade é perdida e a relaxação linear é a mesma (verificado em `tests/test_aggregated_flow.py` e, em seis instâncias de 20 clientes, com diferença relativa abaixo de $10^{-6}$; o PL leva de 30\% a 60\% menos tempo). O modelo fica menor: na PRP1\_C20 o estágio restrito passa de 29\,029 para 9\,709 variáveis.
+
+### Reconstrução de $R$
+
+Depois de resolver, $R_{pikt}$ é reconstruído por `_route_flows` a partir das rotas e das entregas: em cada rota a carga inicial de cada produto é o total que a rota entrega dele, e em cada arco a carga é o que ainda falta entregar aos clientes seguintes. O restante do pipeline (`validate_variables`, `ProcessResults`) continua lendo $R$ por produto. A opção vale só para o estágio com `arc_order` e sem plano fixo; o MIP completo orientado tem ciclos e não a usa.
 
 ## Chave `optimize_f1`
 

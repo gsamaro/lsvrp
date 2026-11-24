@@ -79,10 +79,11 @@ def experiment_fingerprint(config, targets_hash=None):
     """
     payload = {k: v for k, v in config.items() if k not in ("workers", "logging")}
     solver = payload.get("solver")
-    if isinstance(solver, dict) and solver.get("facility_location") == "none":
-        # The option is new; leaving it out while off keeps the fingerprint of every
-        # earlier run (and of its targets) unchanged.
-        payload["solver"] = {k: v for k, v in solver.items() if k != "facility_location"}
+    if isinstance(solver, dict):
+        # Options added later are left out while off: the fingerprint of every earlier
+        # run (and of its targets) stays unchanged.
+        off = {"facility_location": "none", "aggregated_flow": False}
+        payload["solver"] = {k: v for k, v in solver.items() if off.get(k, object()) != v or k not in off}
     if targets_hash is not None:
         payload = {**payload, "targets_sha256": targets_hash}
     text = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
