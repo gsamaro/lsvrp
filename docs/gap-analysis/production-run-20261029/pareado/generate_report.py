@@ -30,7 +30,9 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
-from common import (  # noqa: E402
+from common import (
+    composition_table,
+    fo_composition,  # noqa: E402
     COLORS,
     EXPERIMENTS,
     LABELS,
@@ -65,7 +67,8 @@ def main():
     parser.add_argument("--input-dir", default="out")
     args = parser.parse_args()
 
-    data = {key: load_union(args.input_dir, name)[0] for key, name in EXPERIMENTS.items()}
+    loaded = {key: load_union(args.input_dir, name) for key, name in EXPERIMENTS.items()}
+    data = {key: value[0] for key, value in loaded.items()}
     A, B, C = data["A"], data["B"].join(load_stages(args.input_dir)), data["C"]
     paired = A.index[A.gap.notna()].intersection(B.index[B.gap.notna()]).intersection(C.index)
     A, B, C = A.loc[paired], B.loc[paired], C.loc[paired]
@@ -164,6 +167,13 @@ def main():
     s_a, s_b, s_c = A.total_setup.mean(), B.total_setup.mean(), C.total_setup.mean()
     rows.append(["nº de setups (soma de $y$)", num(s_a, 1), pct(s_b / s_a - 1, 1), pct(s_c / s_a - 1, 1)])
     write("tab_componentes.tex", table(["Componente (média por tarefa)", "A", "B contra A", "C contra A"], rows, spec="lrrr"))
+
+    # ---------------------------------------------------------------- share of each cost in the objective
+    shares = {
+        key: fo_composition(loaded[key][1][loaded[key][1].task_key.isin(paired)], f1_in_criterion=True)
+        for key in "ABC"
+    }
+    write("tab_composicao_fo.tex", composition_table(shares, f1_in_criterion=True))
 
     # ---------------------------------------------------------------- MIP gain over the matheuristic (B)
     gain = (B.restricted_fo - B.mip_fo) / B.restricted_fo

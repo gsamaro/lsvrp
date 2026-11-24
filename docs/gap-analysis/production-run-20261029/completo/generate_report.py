@@ -34,7 +34,9 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
-from common import (  # noqa: E402
+from common import (
+    composition_table,
+    fo_composition,  # noqa: E402
     COLORS,
     EXPECTED_TASKS,
     EXPERIMENTS,
@@ -196,6 +198,13 @@ def main():
     s_a, s_b, s_c = (x.loc[clean].total_setup.mean() for x in (A, B, C))
     rows.append(["n\u00ba de setups (soma de $y$)", num(s_a, 1), pct(s_b / s_a - 1, 1), pct(s_c / s_a - 1, 1)])
     write("tab_componentes.tex", table(["Componente (m\u00e9dia por tarefa)", "A", "B contra A", "C contra A"], rows, spec="lrrr"))
+
+    # ---- share of each cost in the value of the objective (clean subset)
+    shares = {
+        key: fo_composition(raw[key][raw[key].task_key.isin(clean)], f1_in_criterion=True)
+        for key in "ABC"
+    }
+    write("tab_composicao_fo.tex", composition_table(shares, f1_in_criterion=True))
 
     # ---- effect of the MIP on the matheuristic (stage records)
     rows = []

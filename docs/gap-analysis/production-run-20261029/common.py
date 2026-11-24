@@ -95,3 +95,65 @@ def bootstrap_mean_ci(values, seed=0, draws=4000):
     return float(np.percentile(means, 2.5)), float(np.percentile(means, 97.5))
 
 
+# ------------------------------------------------------------------ FO composition
+
+
+def fo_composition(frame, f1_in_criterion):
+    """Share of each cost f_j in the value of the goal-programming objective, per task.
+
+    The objective is ``alpha * lambda + (1 - alpha) * sum_{j,t} w_j p_jt / b_jt`` with ``lambda`` the
+    largest ``w_j p_jt / b_jt`` over ``j`` and ``t``. The sum splits exactly by ``j``. The ``alpha * lambda``
+    term is attributed to the cost ``j`` that attains the maximum. ``f1_in_criterion`` False drops f1 and
+    renormalizes the other weights (``optimize_f1 = false``). Returns a frame indexed by ``task_key`` with
+    ``lam_j``, ``sum_j`` and ``total_j`` (fractions of the FO, ``j = 1..5``).
+    """
+    import ast
+
+    rows = {}
+    for task, g in frame.groupby("task_key"):
+        w = np.array(ast.literal_eval(g["weight"].iloc[0]), float)
+        if not f1_in_criterion:
+            w[0] = 0.0
+            w /= w.sum()
+        alpha = float(g["alpha"].iloc[0])
+        p = np.stack([g[f"p{j}"].values for j in range(1, 6)])
+        b = np.stack([g[f"new_f{j}_target"].values for j in range(1, 6)])
+        weighted = w[:, None] * p / b
+        owner = int(weighted.max(axis=1).argmax())
+        lam = np.zeros(5)
+        lam[owner] = alpha * weighted.max()
+        sums = (1 - alpha) * weighted.sum(axis=1)
+        value = lam.sum() + sums.sum()
+        rows[task] = np.concatenate([lam / value, sums / value, (lam + sums) / value])
+    columns = [f"{kind}_{j}" for kind in ("lam", "sum", "total") for j in range(1, 6)]
+    return pd.DataFrame.from_dict(rows, orient="index", columns=columns)
+
+
+def composition_table(shares, f1_in_criterion):
+    """LaTeX table of the mean share of each f_j in the FO, for methods A, B and C.
+
+    ``shares`` maps ``"A"``, ``"B"``, ``"C"`` to ``fo_composition`` frames.
+    """
+    names = ["f1 (produção)", "f2 (setup)", "f3 (estoque)", "f4 (transp. fixo)", "f5 (transp. variável)"]
+    rows = []
+    for j, name in enumerate(names, start=1):
+        if j == 1 and not f1_in_criterion:
+            rows.append([name] + ["fora do critério"] * 1 + ["--"] * 4)
+            continue
+        rows.append(
+            [
+                name,
+                pct(shares["A"][f"total_{j}"].mean(), 1),
+                pct(shares["A"][f"lam_{j}"].mean(), 1),
+                pct(shares["A"][f"sum_{j}"].mean(), 1),
+                pct(shares["B"][f"total_{j}"].mean(), 1),
+                pct(shares["C"][f"total_{j}"].mean(), 1),
+            ]
+        )
+    lam_total = shares["A"][[f"lam_{j}" for j in range(1, 6)]].sum(axis=1).mean()
+    rows.append(["Total", "100\\%", pct(lam_total, 1), pct(1 - lam_total, 1), "100\\%", "100\\%"])
+    return table(
+        ["Componente", "A: total", "A: via $\\alpha\\lambda$", "A: via soma", "B: total", "C: total"],
+        rows,
+        spec="lrrrrr",
+    )

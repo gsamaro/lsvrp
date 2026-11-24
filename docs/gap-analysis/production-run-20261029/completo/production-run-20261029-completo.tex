@@ -227,6 +227,31 @@ transporte por setup e estoque: cerca de 4\% menos transporte fixo e variável
 (f4 e f5), contra 4\% a 5\% mais setup e estoque (f2 e f3) e 2,7\% mais setups.
 O custo de produção (f1) é o mesmo nos três: é o mínimo físico dado pela demanda.
 
+\subsubsection*{Participação de cada custo na função objetivo}
+
+A tabela anterior mostra o custo \emph{em unidades}; aqui mostramos quanto cada $f_j$ pesa no \emph{valor} da função
+objetivo, que é $\mathrm{FO} = \alpha\lambda + (1-\alpha)\sum_{j,t} w_j\,p_{jt}/\tilde b_{jt}$, com $p_{jt}$ o desvio
+positivo de $f_j$ no período $t$ em relação ao target $\tilde b_{jt}$ e $\lambda$ o maior valor de $w_j p_{jt}/\tilde b_{jt}$
+sobre $j$ e $t$. A soma se divide exatamente por $j$. O termo $\alpha\lambda$ é um único valor e o atribuímos ao custo
+que atinge o máximo. Para cada tarefa calculamos a fração de cada $f_j$ na FO e tabelamos a média sobre as tarefas
+(em A, ``via $\alpha\lambda$'' e ``via soma'' são as duas origens da parcela, que somam o total do custo).
+
+\begin{table}[H]
+  \centering
+  \small
+  \resizebox{\textwidth}{!}{\input{generated/tab_composicao_fo.tex}}
+  \caption{Participação média de cada custo na FO (\%). ``Total'' é a soma das duas origens em A.
+  O f1 estava no critério. Subconjunto: o mesmo das demais tabelas desta seção.}
+  \label{tab:composicao-fo}
+\end{table}
+
+Em A, o f1 responde por 34,7\% da FO, o f2 por 33,4\% e o f5 por 19,2\%; o f4 fica com 9,0\% e o f3 com 3,6\%.
+Esses três primeiros custos explicam 87\% do valor. O termo $\alpha\lambda$ responde por 86,7\% da FO e a soma dos
+desvios por 13,3\%: com $\alpha=0{,}99$ o termo do pior desvio ainda domina, mas a soma tem 12 períodos e cinco custos e
+pesa mais do que o fator $1-\alpha$ sugere. B e C têm a mesma forma (B: f1 36,7\%, f2 30,0\%, f5 21,9\%; C: f1 32,2\%, f2 36,4\%,
+f5 18,5\%). O f1 entra com cerca de um terço da FO apesar de seu custo ser constante, porque a soma dos targets de f1 fica
+abaixo do custo mínimo de produção (ver a ressalva sobre o significado do gap): o desvio é positivo em qualquer solução.
+
 \subsection{Quanto o MIP melhora a matheurística}
 
 Em B, o estágio \texttt{exact\_start} parte da solução do estágio restrito da
