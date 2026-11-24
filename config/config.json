@@ -8,6 +8,8 @@
     "aggregate_vehicles": true,
     "symmetric_routes": true,
     "first_need_setup_cuts": true,
+    "facility_location": "none",
+    "aggregated_flow": false,
     "objective_scale": 100000.0,
     "total_time_budget": true,
     "polishing": {
@@ -30,10 +32,10 @@
       "min_violation": 1e-06
     },
     "telemetry": {
-      "enabled": false,
+      "enabled": true,
       "experiment_id": "pso-vs-solver-20c-2026-08-10",
       "gap_target_relative": 0.01,
-      "save_pso_iterations": true,
+      "save_pso_iterations": false,
       "bound_progress_interval_seconds": 1.0
     },
     "pso": {
@@ -168,9 +170,10 @@
   },
   "experiments": [
     {
-      "name": "pso_mip_polish_sym_nof1",
+      "name": "pso_mip_polish_fl",
       "overrides": {
         "solver": {
+          "facility_location": "echelon",
           "polishing": {
             "after_seconds": 3000
           }
@@ -178,43 +181,31 @@
       }
     },
     {
-      "name": "matheuristic_mip_polish_sym_nof1",
+      "name": "matheuristic_mip_polish_fl",
       "overrides": {
         "solver": {
           "method": "GUROBY",
+          "facility_location": "echelon",
           "polishing": {
             "after_seconds": 3000
           },
           "matheuristic": {
             "enabled": true,
-            "use_as": "exact_start",
-            "start": "pso",
-            "tsp": {
-              "time_limit": 10
-            },
-            "restricted": {
-              "time_limit": 180
-            },
-            "route_improvement": {
-              "enabled": false
-            }
+            "use_as": "exact_start"
           }
         }
       }
     },
     {
-      "name": "matheuristic_nof1",
+      "name": "matheuristic_flow",
       "overrides": {
         "solver": {
+          "aggregated_flow": true,
           "matheuristic": {
             "enabled": true,
             "use_as": "final",
-            "start": "pso",
             "restricted": {
               "time_limit": 3600
-            },
-            "route_improvement": {
-              "enabled": false
             }
           }
         }

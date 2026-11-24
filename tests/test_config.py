@@ -320,9 +320,9 @@ def test_production_config_declares_three_experiments_sharing_one_base():
 
     names = [item["name"] for item in configured["experiments"]]
     assert names == [
-        "pso_mip_polish_sym_nof1",
-        "matheuristic_mip_polish_sym_nof1",
-        "matheuristic_nof1",
+        "pso_mip_polish_fl",
+        "matheuristic_mip_polish_fl",
+        "matheuristic_flow",
     ]
     assert configured["solver"]["total_time_budget"] is True
     assert configured["solver"]["threadsLimit"] == 1
@@ -331,6 +331,30 @@ def test_production_config_declares_three_experiments_sharing_one_base():
     assert configured["solver"]["symmetric_routes"] is True
     assert configured["solver"]["goal_programming"]["optimize_f1"] is False
     assert configured["instance"]["files"] == ["DATA_PRP_20C"]
+
+
+def test_each_production_experiment_changes_exactly_one_option_of_the_base(monkeypatch):
+    """A and B add the facility-location reformulation, C the aggregated flow."""
+    monkeypatch.setattr(Config, "_data", Config.normalize(_valid_config()))
+    assert Config.get_nested("solver", "facility_location") == "none"
+    assert Config.get_nested("solver", "aggregated_flow") is False
+
+    solver = {name: config["solver"] for name, config in Config.experiments()}
+    assert solver["pso_mip_polish_fl"]["facility_location"] == "echelon"
+    assert solver["matheuristic_mip_polish_fl"]["facility_location"] == "echelon"
+    assert solver["matheuristic_flow"]["facility_location"] == "none"
+    assert solver["matheuristic_flow"]["aggregated_flow"] is True
+    assert solver["pso_mip_polish_fl"]["aggregated_flow"] is False
+    assert solver["matheuristic_mip_polish_fl"]["aggregated_flow"] is False
+    # the rest of the matheuristic comes from the base: same stages as the earlier runs
+    for name in ("matheuristic_mip_polish_fl", "matheuristic_flow"):
+        mat = solver[name]["matheuristic"]
+        assert mat["enabled"] is True and mat["start"] == "pso"
+        assert mat["tsp"]["time_limit"] == 10 and mat["route_improvement"]["enabled"] is False
+    assert solver["matheuristic_mip_polish_fl"]["matheuristic"]["use_as"] == "exact_start"
+    assert solver["matheuristic_mip_polish_fl"]["matheuristic"]["restricted"]["time_limit"] == 180
+    assert solver["matheuristic_flow"]["matheuristic"]["use_as"] == "final"
+    assert solver["matheuristic_flow"]["matheuristic"]["restricted"]["time_limit"] == 3600
 
 
 def _generation(**changes):
