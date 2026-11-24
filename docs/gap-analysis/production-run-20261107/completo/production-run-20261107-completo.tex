@@ -1,0 +1,522 @@
+% Execuções de produção de 20C (DATA_PRP_20C, 3 experimentos) e o que mudou entre elas.
+% Tabelas e figuras: docs/gap-analysis/production-run-20261107/completo/generate_report.py
+%   (generated/*.tex e figures/production-run-*.pdf), targets_boxplots.py (tab_btilde, numbers_targets,
+%   figures/boxplot_*.png) e comparacao_execucoes.py (tab_execucoes, tab_mecanismo, numbers_comparacao).
+% A execução analisada é a terceira (14/11 a 15/11); as duas anteriores vêm de runs_anteriores.json.
+
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{float}
+
+\geometry{margin=2.5cm}
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue}
+
+\input{generated/numbers.tex}
+\input{generated/numbers_bound.tex}
+\input{generated/numbers_targets.tex}
+\input{generated/numbers_comparacao.tex}
+
+\title{Execuções de Produção de 20 Clientes\\
+       O que Mudou entre Elas e Por que o Gap Passou de 0,4\% para 40\%}
+\author{Implementação do repositório LSVRP}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+\sloppy
+Este documento analisa a terceira execução de produção no cluster (14 a 15/11/2026): três
+experimentos sobre as instâncias de 20 clientes (\nTasks{} tarefas por experimento, 1 thread, 3600~s de
+orçamento total por tarefa) e a compara com as duas anteriores (02/11 e 07 a 09/11). A mediana do gap passou de
+\,0,4\% para \gapMedianNew{}, sem tarefas com ótimo provado. A sequência das execuções mostra que essa mudança
+vem dos \emph{targets} regenerados: entre a segunda e a terceira execução só eles mudaram, e a restrição de
+primeira necessidade, sozinha, não alterou o gap. Os novos targets diferem dos antigos quase só em f2 (soma no
+horizonte $\fTwoTargetSumRatio\times$ maior) e o setup deixa de definir o pior desvio em quase todas as tarefas
+(de 99,8\% para 94,1\%). Com isso, os gaps de 0,4\% da execução anterior eram, em boa parte, a prova do pior
+período de f2; o gap de 40\% é a medida do problema com o f2 pesando 90\% da FO, e não 98,5\%. A
+matheurística sozinha (C) ficou muito pior que PSO + MIP (FO média 49\% maior), e os logs do CPLEX e a telemetria
+não estavam ligados, de modo que não sabemos ainda se o gap vem do limite ou da incumbente.
+\end{abstract}
+
+\section{O que mudou entre as execuções}
+\label{sec:mudancas}
+
+\subsection{As três execuções}
+
+Todas usam as 150 instâncias de \texttt{DATA\_PRP\_20C}, os 6 vetores de peso de \texttt{WEIGHTS\_OPTIMIZE},
+$\alpha=0{,}99$, 1 thread e 3600~s de orçamento total por tarefa, e os mesmos três experimentos (A: PSO + MIP;
+B: matheurística + MIP; C: matheurística). As diferenças estão na formulação e nos targets:
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \resizebox{\textwidth}{!}{\input{generated/tab_execucoes.tex}}
+  \caption{Indicadores das três execuções. Run 1: targets antigos, sem a restrição de primeira necessidade.
+  Run 2: targets antigos, com a restrição no MIP. Run 3: targets regenerados com a restrição, que também está no
+  MIP. Os números das runs 1 e 2 vêm de \texttt{runs\_anteriores.json}; os da run 3 são calculados dos
+  resultados. As FO não são comparáveis entre runs com targets diferentes, por isso não aparecem aqui.}
+  \label{tab:execucoes}
+\end{table}
+
+\subsection{Linha do tempo das mudanças}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{p{2.6cm}p{3.1cm}p{8.2cm}}
+    \toprule
+    Passo & Commits & O que mudou \\
+    \midrule
+    Run 0 $\rightarrow$ Run 1 (29/10 para 02/11) & \texttt{bfd73a8}, \texttt{72f4153}, \texttt{f465213}, \texttt{435949e}, \texttt{6e3586d} &
+    Rotas não direcionadas (uma variável por aresta); f1 fora do critério (custo de produção constante, pesos
+    renormalizados); targets regenerados pela relaxação linear simétrica com nadir por face ótima; conferência
+    prévia dos targets. Três mudanças aplicadas juntas. \\
+    Run 1 $\rightarrow$ Run 2 (para 07/11) & \texttt{6f502d1}, \texttt{d02a4a7} &
+    Restrição de primeira necessidade no MIP (e na relaxação, mas os targets ainda eram os antigos) e hash do
+    \texttt{targets.xlsx} no fingerprint dos experimentos. \\
+    Run 2 $\rightarrow$ Run 3 (para 14/11) & \texttt{489f4d0} &
+    Targets regenerados no cluster com a restrição na relaxação; limite de 30~min por PL na geração. A
+    configuração do MIP é a mesma da run 2. \\
+    \bottomrule
+  \end{tabular}
+  \caption{Mudanças entre as execuções, com os commits do repositório.}
+  \label{tab:linha-tempo}
+\end{table}
+
+\paragraph{Um engano que custou uma execução.} Entre a run 1 e a run 3 houve uma rodada (run 2) cujo
+\texttt{targets.xlsx} era o antigo: o estado dos experimentos grava o sha256 dos targets e esse hash era igual ao
+do arquivo de 01/11. A run 2 acabou testando a restrição de primeira necessidade \emph{isoladamente}, o que
+ajuda a atribuir o efeito, e por isso é mantida na comparação.
+
+\subsection{Por que os resultados mudaram tanto}
+
+\paragraph{Atribuição.} Entre a run 1 e a run 2 só mudou a restrição no MIP: o gap não se alterou
+(mediana 0,4\% nas duas, média 1,7\% a 1,8\%). Entre a run 2 e a run 3 só mudaram os targets: o gap passou de
+0,4\% para \gapMedianNew{}. Logo, o efeito vem dos targets, e não da restrição. Entre a run 0 e a run 1 mudaram três
+coisas ao mesmo tempo, e não é possível separá-las com estes dados.
+
+\paragraph{O que os targets novos mudaram.}
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_mecanismo.tex}
+  \caption{Targets de f1 a f5, antigos (01/11) e novos, nas 150 instâncias de 20 clientes.
+  Antigos calculados de \texttt{out/target/targets.xlsx} (sha256 \texttt{24a71d36...}).}
+  \label{tab:mecanismo}
+\end{table}
+
+A mudança está quase toda em f2. A soma do target de f2 no horizonte sobe 43\%, e a parcela dele nos quatro
+primeiros períodos passa de 22\% para 45\%, perto da parcela real de setup nesses períodos (53\% a 56\%). Os
+targets de f3, f4 e f5 mudam menos de 3\%. A queda de 4\% em f1 é ruído do gerador (o f1 não entra no critério)
+e é do mesmo tamanho da variação já observada entre máquinas.
+
+\paragraph{Como isso chega ao gap.} Com o target de f2 baixo e mal distribuído, o desvio normalizado de f2 era
+muito maior que o dos outros custos: a soma ponderada dos desvios de f2 era \,13,9 e passou a \sumFTwoMean{}, e o pior
+desvio de f2 era 15,8 vezes o maior dos outros e agora é \ratioWorstFTwo{} vezes. A função objetivo, que
+soma $\alpha\lambda$ (com $\lambda$ o maior desvio ponderado) e os desvios, se aproximava de minimizar o pior período de
+f2. Esse é um objetivo que o MIP consegue limitar bem. Com os targets novos o $\lambda$ vem de f2 em 94,1\% das tarefas
+(contra 99,8\%), de f3 em 4,0\% e de f5 em 1,9\%: o problema continua dominado por f2, só que menos. O gap sobe para
+a faixa de 40\%. Isso confirma, com as 900 tarefas, as sondas curtas que tinham dado 37\% a 82\% em quatro
+instâncias com 1500~s. A explicação de \emph{por que} o limite do MIP é mais fraco quando o objetivo é menos
+dominado não foi medida; é a hipótese que melhor encaixa na sequência das runs.
+
+\paragraph{O que aconteceu com as soluções.} O PSO + MIP da run 3, em relação à run 1, gasta 12\% menos em estoque
+(f3: 1,49~M para 1,31~M) e 6\% mais em setup (f2: 10~425 para 11~057), com f4 1,3\% e f5 4,6\% maiores. A solução
+se desloca para onde o novo critério pesa.
+
+\section{A terceira execução}
+
+\subsection{Experimentos}
+
+A configuração dos três experimentos é a da run 2: commit \texttt{489f4d}, rotas simétricas, f1 fora do critério,
+\texttt{objective\_scale}~$=10^{5}$ e restrição de primeira necessidade. O hash dos targets é \texttt{6443ca74...}
+(nas runs 1 e 2 os targets eram o arquivo de 01/11, de hash \texttt{24a71d36...}; na run 1 o hash ainda não era gravado). Os três experimentos rodaram em sequência no mesmo job,
+de 14/11 15:47 a 15/11 15:52, cerca de 24 horas.
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{A} (\texttt{pso\_mip\_polish\_sym\_nof1}): PSO (1000 iterações) seguido do MIP
+  completo, com \emph{solution polishing} a partir de 3000~s.
+  \item \textbf{B} (\texttt{matheuristic\_mip\_polish\_sym\_nof1}): matheurística com start PSO
+  (TSP 10~s, estágio restrito 180~s) seguida do MIP completo, com polishing a partir de 3000~s.
+  \item \textbf{C} (\texttt{matheuristic\_nof1}): matheurística com start PSO, estágio
+  restrito até o fim do orçamento (3600~s), sem MIP completo.
+\end{itemize}
+
+\begin{table}[H]
+  \centering
+  \small
+  \resizebox{\textwidth}{!}{\input{generated/tab_execucao.tex}}
+  \caption{Resumo da execução. ``Solução final do MIP'' conta as tarefas cujo
+  resultado reportado vem do MIP. O tempo é o \texttt{solver\_time} do componente que produziu a solução final.}
+  \label{tab:execucao}
+\end{table}
+
+\subsection{Status 1 do MPI}
+
+O status 1 não indica queda do job: o runner marca como incompleto o experimento que termina com menos tarefas que
+o esperado e encerra com código 1. O experimento C ficou com \nCtasks{} de \nTasks{} tarefas; A e B estão completos
+(900 de 900). As tarefas ausentes em C, diferentes das ausentes na run anterior, são:
+
+\input{generated/missing_tasks.tex}
+
+A causa da ausência não foi investigada nesta execução.
+
+\section{Validade dos resultados}
+\label{sec:validade}
+
+Nos fluxos A e B, o resultado final só é o do MIP se a solução do CPLEX passa na validação do projeto. Nesta
+execução \emph{nenhuma} tarefa foi descartada: as 900 de A e as 900 de B têm solução final do MIP. Nas runs 1 e 2
+eram 5 e 5, e 9 e 14, respectivamente, todas com a mensagem \emph{Produção/setup/capacidade}. Não sabemos por que as
+rejeições sumiram, e como a causa original também nunca foi identificada, não dá para dizer se mudou algo no modelo
+ou apenas nas soluções encontradas. Com isso as três visões usadas antes (reportado, subconjunto limpo e
+incumbente do MIP de B) quase coincidem: o subconjunto limpo tem \nClean{} tarefas, as presentes nos três
+experimentos.
+
+\section{Frente (i): impacto dos métodos na solução}
+
+\subsection{Distribuição da função objetivo}
+
+Os valores de FO só são comparáveis entre métodos para o mesmo vetor de pesos. Também não são comparáveis aos
+das runs 1 e 2: os targets mudaram e a FO acompanha a escala deles (a média de A era 6,4 e agora é
+cerca de 1,0).
+
+\begin{table}[H]
+  \centering
+  \small
+  \resizebox{\textwidth}{!}{\input{generated/tab_fo_dist.tex}}
+  \caption{FO por fluxo, todas as tarefas disponíveis (menor é melhor).}
+  \label{tab:fo-dist}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_fo_clean.tex}
+  \caption{FO no subconjunto limpo (\nClean{} tarefas, presentes nos três fluxos).}
+  \label{tab:fo-clean}
+\end{table}
+
+A e B têm FO parecidas (médias de 1,0147 e 1,0180). A matheurística sozinha (C) tem média 1,5140, cerca de 49\% maior.
+
+\subsection{Comparações pareadas}
+
+Diferença relativa $(\mathrm{FO}_1-\mathrm{FO}_2)/\mathrm{FO}_2$ por tarefa; valores negativos
+indicam que o primeiro fluxo é melhor. O intervalo de confiança vem de \emph{bootstrap} (4000 reamostragens).
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \input{generated/tab_pareada_todas.tex}
+  \caption{Comparação pareada nas \nCommon{} tarefas presentes nos três experimentos.}
+  \label{tab:pareada-todas}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \input{generated/tab_pareada_limpo.tex}
+  \caption{Comparação pareada no subconjunto limpo (\nClean{} tarefas).}
+  \label{tab:pareada-limpo}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figures/production-run-fo-diff-cdf.pdf}
+  \caption{Distribuição acumulada da diferença relativa da FO em relação à
+  matheurística (fluxo C), nas \nCommon{} tarefas comuns. Valores à esquerda de zero
+  indicam que o fluxo é melhor que C.}
+  \label{fig:fo-diff}
+\end{figure}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{A contra B não se distingue de zero:} A é melhor em 55\% das tarefas, a mediana é
+  $-0{,}07\%$ e a média $+1{,}01\%$ (intervalo $[-0{,}14\%;\,+2{,}15\%]$, inclui 0). Nas runs 1 e 2 a diferença também era
+  próxima de zero (de $-0{,}09\%$ a $+0{,}23\%$).
+  \item \textbf{A e B são muito melhores que C:} A é melhor que C em 97\% das tarefas, com mediana $-32{,}5\%$ e média
+  $-29{,}3\%$; B contra C dá resultado semelhante (96\%, mediana $-31{,}9\%$). Nas runs anteriores a diferença era de cerca de 3\%, concentrada
+  numa cauda; agora ela é geral.
+\end{itemize}
+
+\subsection{Por vetor de pesos e por classe de instância}
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_fo_peso.tex}
+  \caption{FO média por vetor de pesos. Só as colunas de uma mesma linha são
+  comparáveis. ``B (MIP)'' usa a incumbente do MIP de B para as 900 tarefas.}
+  \label{tab:fo-peso}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_fo_classe.tex}
+  \caption{FO média por classe de instância.}
+  \label{tab:fo-classe}
+\end{table}
+
+C tem a maior FO média em todos os vetores (de 43\% a 54\% acima de A) e em todas as classes (de 45\% a 56\% acima).
+A e B ficam muito próximos em todas as linhas.
+
+\subsection{Composição da solução}
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_componentes.tex}
+  \caption{Média dos totais de cada componente de custo no horizonte, no
+  subconjunto limpo, e variação relativa dos fluxos B e C em relação a A.}
+  \label{tab:componentes}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/boxplot_componentes.png}
+  \caption{Custo total no horizonte de cada componente, por tarefa e por método
+  (\nCommonBox{} tarefas comuns). O f1 é igual nos três: é o mínimo físico dado pela demanda.}
+  \label{fig:box-componentes}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/boxplot_componentes_relativo.png}
+  \caption{Variação do custo de B e de C em relação a A, por tarefa e componente.}
+  \label{fig:box-relativo}
+\end{figure}
+
+A e B têm composição praticamente igual (diferenças de até 0,6\%). A matheurística (C) é mais cara em todos os
+componentes: 10,6\% mais setup, 14,1\% mais estoque, 8,0\% mais transporte fixo e 4,4\% mais transporte variável,
+com 10,5\% mais setups. A mediana do f2 de C é \relFTwoCMedian{} acima da de A e a média, \relFTwoCMean{}.
+
+\subsubsection*{Participação de cada custo na função objetivo}
+
+A tabela anterior mostra o custo \emph{em unidades}; aqui mostramos quanto cada $f_j$ pesa no \emph{valor} da função
+objetivo, que é $\mathrm{FO} = \alpha\lambda + (1-\alpha)\sum_{j,t} w_j\,p_{jt}/\tilde b_{jt}$, com $p_{jt}$ o desvio
+positivo de $f_j$ no período $t$ em relação ao target $\tilde b_{jt}$ e $\lambda$ o maior valor de $w_j p_{jt}/\tilde b_{jt}$
+sobre $j$ e $t$. A soma se divide exatamente por $j$. O termo $\alpha\lambda$ é um único valor e o atribuímos ao custo
+que atinge o máximo. Para cada tarefa calculamos a fração de cada $f_j$ na FO e tabelamos a média sobre as tarefas
+(em A, ``via $\alpha\lambda$'' e ``via soma'' são as duas origens da parcela, que somam o total do custo).
+
+\begin{table}[H]
+  \centering
+  \small
+  \resizebox{\textwidth}{!}{\input{generated/tab_composicao_fo.tex}}
+  \caption{Participação média de cada custo na FO (\%). ``Total'' é a soma das duas origens em A.
+  O f1 está fora do critério. Subconjunto: o mesmo das demais tabelas desta seção.}
+  \label{tab:composicao-fo}
+\end{table}
+
+Em A, o f2 responde por 90,3\% da FO: 86,2\% pelo termo $\alpha\lambda$ e 4,1\% pela soma dos desvios. O f3 fica com 5,7\%,
+o f5 com 3,4\% e o f4 com 0,6\%. O f1 não entra, porque está fora do critério. O termo $\alpha\lambda$ responde por 91,2\% da FO e
+a soma por 8,8\%. B e C têm a mesma forma (f2 em 90,3\% e 92,4\%). Isso é o outro lado da dominância do setup descrita
+adiante: a FO é, em quase toda a sua extensão, o desvio de f2. Na execução de 29/10 a FO se dividia entre f1 (35\%), f2 (33\%) e
+f5 (19\%).
+
+\subsection{Quanto o MIP melhora a matheurística}
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_ganho_mip.tex}
+  \caption{Melhora relativa da FO do MIP sobre a solução do estágio restrito da
+  matheurística (B), por tarefa.}
+  \label{tab:ganho-mip}
+\end{table}
+
+O MIP melhora a solução do estágio restrito de 180~s em mediana de \gainMipMedianNew{} (era cerca de 1\% nas runs 1 e 2),
+com cauda de até 81\%. Em outros termos, o estágio restrito termina com FO 67\% acima da final do MIP, em
+mediana. A matheurística com 3600~s no estágio restrito (fluxo C) não corrige isso: tem FO média 49\% maior que A.
+Essa distância não vem de o f2 ter deixado de dominar: ele ainda responde por \fTwoShareFoNew{} do valor da FO em A (98,5\% na
+run 1), e \excessCFromFTwoNew{} do excesso de FO de C sobre A vem de f2 (95,7\% na run 1); o roteamento (f4 e f5) responde por cerca de 1\%.
+C perde, portanto, no setup, que o estágio restrito deixa livre (só os arcos seguem a ordem do TSP). O gap próprio do estágio
+restrito, que era de 2,8\% (180~s) e 0,7\% (3600~s) na run 1, passou a \restrictedGapBNew{} e \restrictedGapCNew{}: o modelo restrito ficou
+tão difícil de limitar quanto o completo, e os 3600~s a mais rendem pouco. Não sabemos por que o estágio restrito acha soluções piores que o
+MIP completo. A ordem fixa do TSP restringe o roteamento, e a perda está no setup; ela só poderia agir acoplando as entregas ao calendário
+de produção, o que não foi testado.
+
+\section{Frente (ii): desempenho do gap}
+
+\subsection{Disponibilidade e distribuição}
+
+O gap existe nas 900 tarefas de A e nas 900 de B. O fluxo C não tem gap por construção.
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \resizebox{\textwidth}{!}{\input{generated/tab_gap_dist.tex}}
+  \caption{Distribuição do gap. As colunas ``$\le x\%$'' são a fração de tarefas
+  com gap menor ou igual a $x$; ``Gap 0'' é o número de tarefas com otimalidade provada.}
+  \label{tab:gap-dist}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figures/production-run-gap-cdf.pdf}
+  \caption{Distribuição acumulada do gap.}
+  \label{fig:gap-cdf}
+\end{figure}
+
+\begin{itemize}[leftmargin=*]
+  \item O gap mediano é de \gapMedianNew{} (A) e \gapBMedianNew{} (B); a média, de \gapMeanNew{} e \gapBMeanNew{}.
+  Nas runs 1 e 2 a mediana era de 0,4\%.
+  \item Só \gapLeFiveNew{} das tarefas têm gap de 5\% ou menos, \gapLeTenNew{} de 10\% ou menos e \gapLeTwentyNew{} de 20\% ou
+  menos. O P90 é \gapPNinetyNew{} e o máximo \gapMaxNew{}.
+  \item Nenhuma tarefa tem otimalidade provada, como antes.
+\end{itemize}
+
+\subsection{O limite inferior não depende do ponto de partida}
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_bound.tex}
+  \caption{Limite inferior, incumbente e gap médios. O limite de A é derivado do
+  gap reportado ($\mathrm{FO}\,(1-\mathrm{gap})$).}
+  \label{tab:bound}
+\end{table}
+
+O limite inferior de A e o de B coincidem na maior parte das tarefas (diferença mediana \boundDiffMedian{}, média
+\boundDiffMean{}). A incumbente média é a mesma, e o gap é parecido (37,0\% e 37,7\%); na comparação pareada o gap de A é
+0,7 ponto percentual menor, com intervalo $[-1{,}3;\,-0{,}06]$ (tabela de gap pareado do relatório pareado).
+Como nas runs anteriores, o limite é decidido pelo CPLEX e não pelo ponto de partida.
+
+\subsection{Por vetor de pesos e por classe}
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \resizebox{\textwidth}{!}{\input{generated/tab_gap_peso.tex}}
+  \caption{Gap por vetor de pesos. ``A (rep.)'' e ``B (rep.)'' são os gaps reportados;
+  ``B (MIP)'' usa o estágio \texttt{exact\_start} das 900 tarefas; ``sem MIP'' é a fração de tarefas em que a
+  solução do MIP foi descartada.}
+  \label{tab:gap-peso}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \resizebox{\textwidth}{!}{\input{generated/tab_gap_classe.tex}}
+  \caption{Gap por classe de instância.}
+  \label{tab:gap-classe}
+\end{table}
+
+\begin{itemize}[leftmargin=*]
+  \item O gap médio fica entre 34\% e 40\% em todos os vetores de peso (medianas de 38\% a 43\%). O vetor de pesos
+  deixou de explicar a variação do gap, que era de 6\% a 30\% na execução de 29/10.
+  \item Por classe, a média é de 34\% (classe 1), 40\% (classe 2) e 38\% (classe 3).
+  \item Não há descarte do MIP em nenhum vetor ou classe.
+\end{itemize}
+
+\subsection{Ressalva sobre o significado do gap}
+
+O gap de \gapMedianNew{} é, hoje, a medida mais fiel do que o MIP consegue provar neste problema, mas ainda não
+sabemos de onde vem. Podem ser um limite fraco (a relaxação com o termo $\lambda=\max_{j,t}$), uma incumbente ruim ou
+os dois. Os logs do CPLEX estavam desligados nas três execuções e a telemetria também (Seção~\ref{sec:logs}), então
+não temos o número de nós nem a evolução do limite. Duas informações sugerem que a incumbente ainda melhora muito
+depois do início: o MIP melhora a solução do estágio restrito em 40\% e A e B terminam no mesmo nível, apesar de
+partirem de soluções muito diferentes. Isso é indício, não prova.
+
+\section{Frente (iii): targets e dominância do setup}
+\label{sec:alvos}
+
+\subsection{Magnitude de $\tilde b$ e do custo real}
+
+\begin{table}[H]
+  \centering
+  \small
+  \resizebox{\textwidth}{!}{\input{generated/tab_btilde.tex}}
+  \caption{Target ajustado $\tilde b$ (um por instância e período) e custo real por período
+  (todas as tarefas de A). O f1 está só como referência: não entra no critério.}
+  \label{tab:btilde}
+\end{table}
+
+O custo real de setup é, em mediana, \ratioCostTargetNew{} vezes o target, a maior razão entre os custos (de f3 a f5 a
+razão fica entre 1,1 e 1,6). Na run 1 era 2,1. Os targets novos subiram, mas as soluções também passaram a gastar mais
+em setup, e a razão ficou maior.
+
+\subsection{Desvios normalizados e quem atinge $\lambda$}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/boxplot_normalizado.png}
+  \caption{Desvios normalizados e ponderados $w_j p_{jt}/\tilde b_{jt}$ (eixo logarítmico) no experimento A.
+  À esquerda, a soma no horizonte; no centro, o pior período (candidato a $\lambda$); à direita, o
+  componente que atinge $\lambda$.}
+  \label{fig:box-normalizado}
+\end{figure}
+
+Na soma ponderada dos desvios normalizados, o f2 pesa \sumFTwoMean{} em média, contra \sumFThreeMean{} (f3),
+\sumFFourMean{} (f4) e \sumFFiveMean{} (f5). O $\lambda$ vem de f2 em \shareLambdaFTwo{} das tarefas (f3:
+\shareLambdaFThree{}, f5: \shareLambdaFFive{}, f4: \shareLambdaFFour{}), e, no pior período, o desvio de f2 é, em mediana,
+\ratioWorstFTwo{} vezes o maior dos outros três. Com $\alpha=0{,}99$ a parcela $\alpha\lambda$ ainda domina a função
+objetivo, mas o f2 já não define o pior desvio por uma margem de uma ordem de grandeza, como nas runs 1 e 2 (15,8 e
+15,5 vezes). A normalização trata as escalas, mas herda o erro de calibração do target, que ainda existe em f2.
+
+\subsection{A restrição de primeira necessidade}
+
+A desigualdade (\texttt{first\_need\_setup\_cuts}) exige um setup até o primeiro período em que o produto é
+necessário. Não altera o ótimo do MIP e eleva o PL de f2, que é o que gera o target. No MIP, com os targets antigos
+(run 2), ela não mudou o gap nem o limite inferior médio de B (6,3758 contra 6,3801). O efeito dela está nos
+targets: com ela, a soma do target de f2 passou de 4~620 para 6~613 e a parcela dele nos primeiros períodos de
+22\% para 45\% (Tabela~\ref{tab:mecanismo}).
+
+\section{Registro de logs e telemetria}
+\label{sec:logs}
+
+Os logs de diagnóstico do CPLEX \emph{não} estavam ligados nestas execuções, e isso explica por que não conseguimos
+dizer se a árvore avança ou fica na raiz.
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Log do CPLEX:} desligado no código (\texttt{model.solve(log\_output=False)}).
+  \item \textbf{Telemetria do solver:} \texttt{solver.telemetry.enabled} é \texttt{false} no \texttt{config.json}.
+  Quando ligada, cada tarefa grava um conjunto de arquivos em \texttt{<saída do experimento>/telemetry/}, separado do
+  \texttt{union\_results}: \texttt{<run\_id>.run\_summary.parquet} (nós, limite na raiz, tempo até a primeira solução,
+  tempo até o gap de 1\%), \texttt{<run\_id>.mip\_events.parquet} (evolução do limite, da incumbente e dos nós a cada
+  mudança do limite ou a cada segundo) e \texttt{<run\_id>.pso\_iterations.parquet}.
+  \item \textbf{O que existia:} só o log da aplicação, em INFO (\texttt{logs/Worker\_0.log}), sem dados do CPLEX. O
+  número de nós é contado em memória, mas não é gravado nos resultados.
+\end{itemize}
+
+Para responder se a árvore avança, basta ligar \texttt{solver.telemetry.enabled} (e desligar
+\texttt{save\_pso\_iterations} se as iterações do PSO não interessarem) numa execução curta ou em poucas instâncias.
+
+\section{Conclusões e pontos em aberto}
+
+\begin{enumerate}[leftmargin=*]
+  \item O gap passou de uma mediana de 0,4\% (runs 1 e 2) para \gapMedianNew{} (run 3). A restrição de primeira
+  necessidade, sozinha, não o mudou; a regeneração dos targets sim.
+  \item Os targets novos diferem dos antigos quase só em f2 (soma $\fTwoTargetSumRatio\times$ maior, mais concentrada nos
+  primeiros períodos). O pior desvio de f2 deixou de ser 15 vezes o dos outros e passou a $\ratioWorstFTwo{}\times$, mas o f2
+  ainda define o $\lambda$ em 94,1\% das tarefas.
+  \item Os gaps de 0,4\% eram, em boa parte, a prova do pior período de f2. O gap atual é a medida mais honesta, e
+  é alto.
+  \item PSO + MIP e matheurística + MIP continuam equivalentes na FO; a matheurística sozinha ficou 49\% pior em média.
+  \item Não há mais descarte do MIP (0 em 900, contra 5 a 14), por causa ainda não identificada. Faltam 2 tarefas em C.
+  \item Não sabemos se o gap alto vem do limite ou da incumbente: logs do CPLEX e telemetria não estavam ligados.
+\end{enumerate}
+
+\paragraph{Próximos passos.}
+\begin{itemize}[leftmargin=*]
+  \item Ligar a telemetria do solver numa execução curta (algumas instâncias, 3600~s) para ver nós, limite na raiz e
+  evolução da incumbente.
+  \item Investigar a queda da matheurística sozinha: a perda está quase toda no setup (f2), não no roteamento, e a causa não foi identificada.
+  \item Decidir o que fazer com o termo $\lambda=\max_{j,t}$, que torna a relaxação fraca (por exemplo, outras
+  normalizações) e se o gap deve ser reportado separadamente por componente.
+  \item Rodar $\alpha=0{,}01$, ainda não executado, e a classe de 30 clientes.
+  \item Identificar a causa das rejeições antigas e das 2 tarefas ausentes em C.
+\end{itemize}
+
+\end{document}

@@ -1,0 +1,577 @@
+% Versão didática e pareada do relatório da terceira execução de produção (14 a 15/11/2026, DATA_PRP_20C).
+% Só entram as tarefas que podem ser pareadas entre os três métodos.
+% Tabelas e figuras: docs/gap-analysis/production-run-20261107/pareado/generate_report.py
+%   (gera generated/*.tex e figures/production-run-pareado-*.pdf).
+
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{float}
+
+\geometry{margin=2.5cm}
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue}
+\setlength{\parskip}{0.4em}
+
+\input{generated/numbers.tex}
+\input{generated/numbers_bound.tex}
+\input{generated/numbers_ganho.tex}
+\input{generated/numbers_comparacao.tex}
+
+\newcommand{\FO}{\mathrm{FO}}
+
+\title{Execução de Produção de 14 a 15/11/2026\\
+       Impacto dos Métodos e Desempenho do Gap\\
+       \large Comparação pareada, explicada passo a passo}
+\author{Implementação do repositório LSVRP}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+\sloppy
+Este documento compara três métodos para obter a solução de um problema
+multiobjetivo de produção e roteamento, a partir da terceira execução de produção no
+cluster (targets regenerados): uma heurística de enxame de partículas seguida do MIP, uma
+matheurística seguida do MIP e a matheurística sozinha. A comparação é
+\emph{pareada}: só entram as \nPaired{} tarefas presentes nos três métodos. A análise tem duas frentes:
+(i) quanto o método muda a qualidade da solução e (ii) como se comporta o \emph{gap}, a medida
+de distância ao ótimo. A cada tabela e a cada figura explicamos o que ela mostra
+e como interpretá-la. PSO + MIP e matheurística + MIP são equivalentes na qualidade da solução; a
+matheurística sozinha tem FO 49\% maior em média e é pior em 97\% das tarefas. O gap mediano é de
+\gapMedianNew{}, contra 0,4\% nas duas execuções anteriores, por causa dos targets novos, e não da
+restrição de primeira necessidade (Seção~\ref{sec:mudancas}).
+\end{abstract}
+
+\section*{Como ler este documento}
+
+Estes termos aparecem em todo o texto:
+
+\begin{description}[leftmargin=1.5em,style=nextline]
+  \item[Tarefa] Uma combinação de uma instância (um dos 150 arquivos de 20
+  clientes) com um vetor de pesos (6 vetores). Cada método resolve as mesmas
+  tarefas, o que permite comparar os métodos tarefa a tarefa.
+  \item[FO (função objetivo)] O valor que o otimizador tenta minimizar:
+  \emph{quanto menor, melhor}. O vetor de pesos muda o que a FO mede; por isso
+  só se comparam valores de FO de métodos diferentes \emph{na mesma tarefa} (ou
+  médias sobre as mesmas tarefas).
+  \item[Incumbente] A melhor solução viável encontrada até o fim do tempo.
+  \item[Limite inferior] Um valor abaixo do qual o MIP prova que nenhuma solução
+  pode ficar. O ótimo verdadeiro está entre o limite inferior e a incumbente.
+  \item[Gap] A distância relativa entre a incumbente e o limite inferior:
+  \[
+    \text{gap} = \frac{\text{incumbente} - \text{limite inferior}}{\text{incumbente}}.
+  \]
+  Um gap de 10\% garante que a solução está, no máximo, 10\% acima do melhor
+  valor possível. Gap menor é melhor; gap 0 significa ótimo provado. É a
+  medida de otimalidade usada na pesquisa.
+\end{description}
+
+Os três métodos comparados (todos com 1 thread, orçamento total de 3600~s por
+tarefa e o modelo sem índice de veículo):
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{A, PSO + MIP}: uma heurística de enxame de partículas (PSO) gera
+  uma solução inicial, e o MIP completo (CPLEX) parte dela. A partir de 3000~s
+  de tarefa o CPLEX passa a usar \emph{solution polishing} (uma busca focada em
+  melhorar a incumbente).
+  \item \textbf{B, matheurística + MIP}: uma matheurística (primeiro fixa a ordem
+  das visitas por um TSP, depois resolve um MIP restrito a essa ordem, a partir
+  de uma solução do PSO) gera a solução inicial, e o MIP completo parte dela,
+  também com polishing após 3000~s.
+  \item \textbf{C, matheurística}: só a matheurística, com o estágio restrito
+  usando o orçamento inteiro, sem MIP completo. Por isso o método C não tem gap.
+\end{itemize}
+
+\section{O que mudou desde as execuções anteriores}
+\label{sec:mudancas}
+
+Esta é a terceira execução de 20 clientes. As duas anteriores usaram targets antigos, e o gap mediano delas foi
+0,4\%. Entre a segunda e a terceira só os targets mudaram; entre a primeira e a segunda, só a restrição de primeira
+necessidade no MIP.
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \resizebox{\textwidth}{!}{\input{generated/tab_execucoes.tex}}
+  \caption{Indicadores das três execuções. Run 1: targets antigos, sem a restrição de primeira necessidade.
+  Run 2: targets antigos, com a restrição no MIP. Run 3: targets regenerados, com a restrição.}
+  \label{tab:execucoes}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_mecanismo.tex}
+  \caption{Targets antigos e novos nas 150 instâncias de 20 clientes.}
+  \label{tab:mecanismo}
+\end{table}
+
+\paragraph{Como ler.} A tabela de cima mostra que a restrição de primeira necessidade (Run 1 para Run 2) não
+mudou o gap, e que os targets novos (Run 2 para Run 3) o levaram de 0,4\% a \gapMedianNew{}. A de baixo mostra o que os
+targets novos mudaram: quase só o f2. A soma do target de f2 no horizonte sobe 43\% e passa a concentrar-se nos
+primeiros períodos (22\% para 45\% do total, perto dos 53\% a 56\% do custo real). Com isso o f2 deixa de ser, por uma
+margem de 15 vezes, o custo que define o pior desvio: a razão cai para \ratioWorstNew{}, e o objetivo deixa de ser
+quase só o f2. Os gaps de 0,4\% eram, em boa parte, a prova do pior período de f2. As FO das três execuções não são
+comparáveis em valor entre si, porque acompanham a escala dos targets. O relatório completo traz a linha do
+tempo com os commits.
+
+\section{As tarefas analisadas}
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_execucao.tex}
+  \caption{Tarefas com resultado e tarefas analisadas em cada método.}
+  \label{tab:execucao}
+\end{table}
+
+\paragraph{O que a tabela mostra.} Cada método foi executado sobre as mesmas
+\nTasks{} tarefas. A segunda coluna é o número de tarefas com algum resultado
+(o método C ficou com 898); a terceira é o número de tarefas usadas neste
+documento.
+
+\paragraph{Como as tarefas foram escolhidas.} Para comparar métodos de forma
+justa, usamos só as \nPaired{} tarefas em que os três métodos produziram
+resultados \emph{pareáveis}: o MIP foi aceito na validação do projeto tanto no
+método A quanto no B e a tarefa existe também no método C. Nesta execução o MIP foi aceito em todas as
+900 tarefas de A e de B, então só deixam de entrar as \nExcluded{} tarefas que faltam em C.
+
+\paragraph{Cuidado ao interpretar.} Os resultados valem para quase todo o conjunto de 900 tarefas. A causa das
+rejeições do MIP nas execuções anteriores nunca foi identificada, e não sabemos por que não ocorreram desta vez.
+
+\section{Frente (i): impacto dos métodos na solução}
+
+\subsection{Como a função objetivo se distribui}
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_fo_dist.tex}
+  \caption{FO por método nas \nPaired{} tarefas analisadas (menor é melhor).}
+  \label{tab:fo-dist}
+\end{table}
+
+\paragraph{O que a tabela mostra.} Cada linha resume os \emph{n} valores de FO de
+um método: a média, a mediana (o valor que divide as tarefas ao meio), o P10 (10\%
+das tarefas têm FO abaixo dele), o P90 (10\% têm FO acima dele) e o máximo.
+
+\paragraph{Como interpretar.} A e B são parecidos (médias de 1,0131 e 1,0163; medianas de 0,9348 e 0,9330), e C é
+bem maior (média 1,5140, mediana 1,3832). A FO também varia bastante \emph{entre tarefas}: no método A o desvio
+padrão é \sdFOA{} para uma média de \meanFOA{} (cerca de \cvFOA{} da média), com mínimo \minFOA{} e
+máximo \maxFOA{}. Isso motiva a comparação pareada da seção seguinte.
+
+\subsection{Comparação pareada}
+
+\subsubsection*{Por que comparar tarefa a tarefa}
+
+Comparar apenas as médias da Tabela~\ref{tab:fo-dist} mistura dois efeitos: a
+diferença entre os métodos e a diferença entre as tarefas (instâncias mais difíceis
+têm FO maior para qualquer método). Como cada método resolveu as \emph{mesmas}
+tarefas, podemos comparar dois métodos \emph{dentro de cada tarefa}, o que remove
+a variação entre tarefas. A isso se chama comparação pareada. Para cada tarefa
+calculamos
+\[
+  d = \frac{\FO_{1} - \FO_{2}}{\FO_{2}},
+\]
+a diferença relativa do primeiro método em relação ao segundo. Se $d$ é
+\emph{negativo}, o primeiro método é melhor naquela tarefa; se é positivo, é
+pior; $d = 0{,}01$ significa 1\% pior.
+
+\paragraph{Exemplo.} Na tarefa \input{generated/exemplo_tarefa.tex} os três métodos obtiveram:
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_exemplo.tex}
+  \caption{Exemplo de uma tarefa. A coluna da direita é $d$ em relação ao método C.}
+  \label{tab:exemplo}
+\end{table}
+
+Aqui A ficou 32,5\% melhor que C e B também. Repetindo esse cálculo nas
+\nPaired{} tarefas obtemos uma distribuição de valores de $d$, que a tabela e a
+figura abaixo resumem. O pareamento importa: a FO varia cerca de \cvFOA{} entre tarefas,
+enquanto o desvio padrão de $d$ entre A e C é de \sdDiffAC{}. Na ordem de grandeza, com
+\nPaired{} tarefas, o erro da média das diferenças é de cerca de \sePaired{} ponto percentual
+com o pareamento e cerca de \seUnpaired{} sem ele.
+
+\subsubsection*{Como ler as colunas da tabela pareada}
+
+\begin{description}[leftmargin=1.5em,style=nextline]
+  \item[n] Quantas tarefas entram na comparação.
+  \item[1º melhor] Fração de tarefas em que o primeiro método teve FO menor ($d<0$).
+  \item[Empate] Fração de tarefas com FO igual (diferença menor que $10^{-9}$). Ocorre
+  quando os dois métodos terminam com exatamente a mesma solução.
+  \item[Mediana] O valor típico de $d$: metade das tarefas tem $d$ menor e metade
+  maior. É pouco sensível a casos extremos.
+  \item[Média] A média de $d$. É sensível a casos extremos: algumas tarefas muito
+  ruins puxam a média para cima. Quando a média é bem maior que a mediana, há uma
+  cauda de tarefas em que o primeiro método é muito pior.
+  \item[IC 95\% da média] Um intervalo de confiança calculado por \emph{bootstrap}:
+  sorteamos 4000 vezes, com reposição, um conjunto de tarefas do mesmo tamanho,
+  recalculamos a média de $d$ em cada sorteio e tomamos os percentis 2,5\% e 97,5\%
+  das 4000 médias. Ele mostra a incerteza da média por termos olhado só estas
+  tarefas.
+\end{description}
+
+\paragraph{Regra prática.} Se o intervalo \emph{contém o zero}, a diferença média
+pode ser apenas ruído: com estes dados não se distingue um método do outro. Se o
+intervalo está inteiro de um lado do zero, a diferença é provavelmente real (e
+ainda é preciso julgar se é grande o bastante para importar).
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \input{generated/tab_pareada.tex}
+  \caption{Comparação pareada da FO nas \nPaired{} tarefas analisadas.}
+  \label{tab:pareada}
+\end{table}
+
+\paragraph{Como interpretar a Tabela~\ref{tab:pareada}.}
+\begin{itemize}[leftmargin=*]
+  \item \emph{A contra B} (PSO + MIP contra matheurística + MIP): A é melhor em
+  55\% das tarefas, a mediana de $d$ é $-0{,}07\%$ e a média $+1{,}01\%$, com intervalo
+  [$-0{,}14\%$; $+2{,}15\%$]. O intervalo contém o zero: os dois métodos com MIP não se
+  distinguem. A média positiva, com mediana negativa, indica uma cauda de tarefas em que A é pior.
+  \item \emph{A contra C} (PSO + MIP contra matheurística): A é melhor em 97\% das
+  tarefas, com mediana $-32{,}47\%$ e média $-29{,}27\%$, intervalo [$-30{,}59\%$; $-27{,}98\%$].
+  O intervalo está inteiro abaixo de zero: A é muito melhor que C.
+  \item \emph{B contra C}: B é melhor em 96\% das tarefas, com mediana $-31{,}94\%$ e média
+  $-29{,}20\%$, intervalo [$-30{,}42\%$; $-28{,}00\%$].
+\end{itemize}
+Em resumo, os dois métodos com MIP \emph{não se distinguem} entre si e ambos são
+muito melhores que a matheurística sozinha. Nas execuções anteriores a vantagem sobre C era de cerca de 3\%,
+concentrada numa cauda; agora é geral, com mediana de $-32\%$.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figures/production-run-pareado-fo-diff-cdf.pdf}
+  \caption{Distribuição acumulada da diferença relativa da FO entre pares de
+  métodos, nas \nPaired{} tarefas analisadas.}
+  \label{fig:fo-diff}
+\end{figure}
+
+\subsubsection*{Como ler a Figura~\ref{fig:fo-diff}}
+
+A figura mostra a distribuição inteira de $d$, não só a média. Cada curva é uma
+comparação (por exemplo, ``A contra C'' usa $d=(\FO_A-\FO_C)/\FO_C$). O eixo
+horizontal é $d$ em pontos percentuais; o eixo vertical é a fração acumulada: o
+ponto $(x,y)$ de uma curva diz que $y$ das tarefas têm $d \le x$. A linha vertical
+preta marca $d=0$: \emph{à esquerda}, o primeiro método é melhor; \emph{à direita},
+é pior.
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Onde a curva cruza o zero} é a fração de tarefas em que o primeiro
+  método é melhor ou igual ao segundo (Tabela~\ref{tab:fig-leitura}, coluna $x\le 0$).
+  \item \textbf{A subida íngreme perto de zero} mostra que na maioria das tarefas a diferença
+  entre os métodos é pequena.
+  \item \textbf{As caudas} (as pontas esquerda e direita, em que a curva se aproxima lentamente
+  de 0 e de 1) mostram as tarefas em que um método é bem melhor ou bem pior que o outro.
+  \item \textbf{Curvas que se sobrepõem} indicam métodos com o mesmo perfil de desempenho.
+\end{itemize}
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_fig_leitura.tex}
+  \caption{Leitura numérica das curvas da Figura~\ref{fig:fo-diff} em $x=-5\%$, $0$, $+5\%$ e
+  $+10\%$ (fração acumulada de tarefas). A coluna $x\le 0$ inclui empates.}
+  \label{tab:fig-leitura}
+\end{table}
+
+\paragraph{O que a figura mostra.} A curva de A contra B cruza o zero em 55\% e tem caudas dos dois lados: em
+21\% das tarefas A é mais de 5\% melhor que B, e em 18\% é mais de 5\% pior ($x\le+5\%$ vale 82\%). As curvas de A
+contra C e de B contra C cruzam o zero em 97\% e ficam quase todas à esquerda: em 85\% das tarefas A é mais de 5\%
+melhor que C, e cerca de 2\% têm o contrário. A diferença é grande e geral.
+
+\subsection{Por vetor de pesos e por classe de instância}
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_fo_peso.tex}
+  \caption{FO média por vetor de pesos e por método, nas tarefas analisadas.}
+  \label{tab:fo-peso}
+\end{table}
+
+\paragraph{O que a tabela mostra.} Cada linha é um vetor de pesos $(w_1;\ldots;w_5)$,
+que dá o peso de cada custo (produção, setup, estoque, transporte fixo e
+transporte variável) na FO; ``n'' é o número de tarefas analisadas com aquele vetor.
+As colunas A, B e C são a FO média de cada método.
+
+\paragraph{Como interpretar.} Só se comparam números \emph{da mesma linha}: o vetor de
+pesos muda a escala da FO (a linha $(0{,}2;0{,}5;\ldots)$ tem FO bem maior que as
+demais). Dentro de uma linha, A e B ficam muito próximos e C é maior em todos os vetores, de
+43\% a 54\% acima de A. Não há vetor em que a diferença destoe.
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_fo_classe.tex}
+  \caption{FO média por classe de instância e por método, nas tarefas analisadas.}
+  \label{tab:fo-classe}
+\end{table}
+
+\paragraph{O que a tabela mostra e como interpretar.} É o mesmo resumo, agrupado pela
+classe da instância (1, 2 ou 3, conforme a coluna \texttt{classe} dos resultados). Dentro de
+cada classe A e B se equivalem e C fica de 45\% a 56\% acima de A.
+
+\subsection{Composição da solução}
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_componentes.tex}
+  \caption{Média dos totais de cada componente de custo nas tarefas analisadas.}
+  \label{tab:componentes}
+\end{table}
+
+\paragraph{O que a tabela mostra.} A FO combina cinco custos: f1 (produção), f2
+(setup), f3 (estoque), f4 (transporte fixo, por rota) e f5 (transporte
+variável, por distância). A coluna A é a média, por tarefa, do total de cada
+custo no horizonte; as colunas ``B contra A'' e ``C contra A'' são a variação
+percentual em relação a A. Positivo significa que o método gasta mais naquele
+custo que A.
+
+\paragraph{Como interpretar.} A e B têm soluções de composição praticamente igual (até 0,6\%
+de diferença). A matheurística (C) é mais cara em \emph{todos} os componentes: 10,6\% mais setup, 14,1\% mais estoque,
+8,0\% mais transporte fixo e 4,4\% mais transporte variável, com 10,5\% mais setups. O custo de produção (f1) é igual nos
+três, pois é o mínimo dado pela demanda.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/boxplot_componentes_relativo.png}
+  \caption{Variação do custo de B e de C em relação a A, por tarefa e componente. A figura usa as 898 tarefas
+  presentes nos três métodos; caixa: quartis; linha: mediana; losango: média.}
+  \label{fig:box-relativo}
+\end{figure}
+
+\paragraph{O que a figura mostra.} A distribuição, por tarefa, da variação de cada componente de B e de C em
+relação a A. B fica colado em zero. C tem mediana acima de zero em todos os componentes e caixas largas: no setup,
+a mediana é de cerca de 9\% e a média de 10\%, com cauda para cima.
+
+\subsubsection*{Participação de cada custo na função objetivo}
+
+A tabela anterior mostra o custo \emph{em unidades}; aqui mostramos quanto cada $f_j$ pesa no \emph{valor} da função
+objetivo, que é $\mathrm{FO} = \alpha\lambda + (1-\alpha)\sum_{j,t} w_j\,p_{jt}/\tilde b_{jt}$, com $p_{jt}$ o desvio
+positivo de $f_j$ no período $t$ em relação ao target $\tilde b_{jt}$ e $\lambda$ o maior valor de $w_j p_{jt}/\tilde b_{jt}$
+sobre $j$ e $t$. A soma se divide exatamente por $j$. O termo $\alpha\lambda$ é um único valor e o atribuímos ao custo
+que atinge o máximo. Para cada tarefa calculamos a fração de cada $f_j$ na FO e tabelamos a média sobre as tarefas
+(em A, ``via $\alpha\lambda$'' e ``via soma'' são as duas origens da parcela, que somam o total do custo).
+
+\begin{table}[H]
+  \centering
+  \small
+  \resizebox{\textwidth}{!}{\input{generated/tab_composicao_fo.tex}}
+  \caption{Participação média de cada custo na FO (\%). ``Total'' é a soma das duas origens em A.
+  O f1 está fora do critério. Subconjunto: o mesmo das demais tabelas desta seção.}
+  \label{tab:composicao-fo}
+\end{table}
+
+Em A, o f2 responde por 90,3\% da FO: 86,2\% pelo termo $\alpha\lambda$ e 4,1\% pela soma dos desvios. O f3 fica com 5,7\%,
+o f5 com 3,4\% e o f4 com 0,6\%. O f1 não entra, porque está fora do critério. O termo $\alpha\lambda$ responde por 91,2\% da FO e
+a soma por 8,8\%. B e C têm a mesma forma (f2 em 90,3\% e 92,4\%). Isso é o outro lado da dominância do setup descrita
+adiante: a FO é, em quase toda a sua extensão, o desvio de f2. Na execução de 29/10 a FO se dividia entre f1 (35\%), f2 (33\%) e
+f5 (19\%).
+
+\subsection{Quanto o MIP melhora a matheurística}
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_ganho_mip.tex}
+  \caption{Melhora relativa da FO do MIP sobre a solução do estágio restrito da
+  matheurística (método B), por tarefa.}
+  \label{tab:ganho-mip}
+\end{table}
+
+\paragraph{O que a tabela mostra.} No método B o MIP parte da solução do estágio
+restrito da matheurística (que usa 180~s). A melhora é
+$(\FO_{\text{restrito}}-\FO_{\text{MIP}})/\FO_{\text{restrito}}$: positivo significa que o MIP achou
+uma solução melhor. A linha resume as \nPaired{} tarefas (média, o intervalo de confiança da
+média por \emph{bootstrap}, P10, mediana, P90 e máximo).
+
+\paragraph{Como interpretar.} O MIP melhora a solução inicial em média 38,2\% (intervalo
+[37,2\%; 39,2\%], bem longe de zero), com mediana de \gainMedian{} e cauda de até \gainMax{}. Nas execuções anteriores a
+mediana era de cerca de 1\%. A matheurística sozinha com 3600~s no estágio restrito (método C) não corrige essa
+distância: tem FO média 49\% maior que A.
+Essa distância não vem de o f2 ter deixado de dominar: ele ainda responde por \fTwoShareFoNew{} do valor da FO em A (98,5\% na
+run 1), e \excessCFromFTwoNew{} do excesso de FO de C sobre A vem de f2 (95,7\% na run 1); o roteamento (f4 e f5) responde por cerca de 1\%.
+C perde, portanto, no setup, que o estágio restrito deixa livre (só os arcos seguem a ordem do TSP). O gap próprio do estágio
+restrito, que era de 2,8\% (180~s) e 0,7\% (3600~s) na run 1, passou a \restrictedGapBNew{} e \restrictedGapCNew{}: o modelo restrito ficou
+tão difícil de limitar quanto o completo, e os 3600~s a mais rendem pouco. Não sabemos por que o estágio restrito acha soluções piores que o
+MIP completo. A ordem fixa do TSP restringe o roteamento, e a perda está no setup; ela só poderia agir acoplando as entregas ao calendário
+de produção, o que não foi testado.
+
+\section{Frente (ii): desempenho do gap}
+
+O gap (definido no início) só existe nos métodos com MIP; o método C não tem gap por
+construção. As análises abaixo usam as mesmas \nPaired{} tarefas.
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \resizebox{\textwidth}{!}{\input{generated/tab_gap_dist.tex}}
+  \caption{Distribuição do gap nas tarefas analisadas.}
+  \label{tab:gap-dist}
+\end{table}
+
+\paragraph{O que a tabela mostra.} Cada linha é um método. ``n'' é o número de tarefas.
+Seguem a média, a mediana, o P90 (90\% das tarefas têm gap abaixo dele) e o máximo.
+As colunas ``$\le x\%$'' dão a fração de tarefas com gap menor ou igual a $x$ (por exemplo,
+$\le 10\%$ é a fração de tarefas com solução a no máximo 10\% do ótimo). ``Gap 0'' é o número
+de tarefas com otimalidade provada.
+
+\paragraph{Como interpretar.} O gap mediano é de 40\% e a média de 37\%. Só 13\% das tarefas de A (11\% de B) têm
+gap de até 5\%, e só 20\% (18\%) de até 20\%. O P90 é 58\% e o máximo, de 80\% a 81\%. Nenhuma tarefa tem ótimo
+provado. As duas linhas são praticamente iguais. Nas execuções anteriores a mediana era de 0,4\%.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figures/production-run-pareado-gap-cdf.pdf}
+  \caption{Distribuição acumulada do gap nas tarefas analisadas.}
+  \label{fig:gap-cdf}
+\end{figure}
+
+\subsubsection*{Como ler a Figura~\ref{fig:gap-cdf}}
+
+O eixo horizontal é o gap em \%; o vertical é a fração acumulada de tarefas: o
+ponto $(x,y)$ de uma curva diz que $y$ das tarefas têm gap $\le x$. Cada curva é
+um método.
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Quanto mais alta e à esquerda a curva, melhor}: mais tarefas com gap pequeno.
+  \item Para ler uma meta, vá ao valor de $x$ e suba até a curva. Em $x=20\%$ as curvas estão em cerca de 0,2: só
+  20\% das tarefas têm gap até 20\%.
+  \item \textbf{O início da curva} (perto de zero) é plano: quase não há tarefas com gap pequeno.
+  \item \textbf{A subida} se concentra entre 30\% e 60\%, onde está a maioria das tarefas.
+\end{itemize}
+
+\paragraph{O que a figura mostra.} As curvas de A e de B são quase idênticas: os dois métodos têm a mesma
+distribuição de gap. O formato é o de uma distribuição concentrada em torno de 40\%, em vez da cauda curta das
+execuções anteriores.
+
+\subsection{Comparação pareada do gap}
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \resizebox{\textwidth}{!}{\input{generated/tab_gap_pareado.tex}}
+  \caption{Diferença do gap entre A e B, tarefa a tarefa, em pontos percentuais (p.p.).}
+  \label{tab:gap-pareado}
+\end{table}
+
+\paragraph{O que a tabela mostra.} Para cada tarefa, a diferença entre o gap de A e o
+gap de B, em pontos percentuais (gap de A menos gap de B). Negativo significa que A tem o
+gap menor. As colunas têm o mesmo sentido das tabelas pareadas da FO.
+
+\paragraph{Como interpretar.} A tem o gap menor em 55\% das tarefas, com mediana de $-0{,}10$ ponto percentual e
+média de $-0{,}67$, intervalo [$-1{,}30$; $-0{,}06$]. O intervalo fica inteiro abaixo de zero, por pouco: o gap de A é
+algo menor que o de B, mas a diferença é pequena diante de um gap de 40\%.
+
+\subsection{O limite inferior não depende do ponto de partida}
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_bound.tex}
+  \caption{Limite inferior, incumbente e gap médios. O limite de A é derivado do gap
+  reportado (incumbente $\times(1-\text{gap})$).}
+  \label{tab:bound}
+\end{table}
+
+\paragraph{O que a tabela mostra.} Para cada método, a média do limite inferior, a
+média da incumbente e o gap médio. Lembre que gap $=1-\text{limite}/\text{incumbente}$.
+
+\paragraph{Como interpretar.} O limite inferior médio é parecido em A e em B (0,6348 e 0,6319); a diferença mediana por
+tarefa é \boundDiffMedian{} (média de \boundDiffMean{}, puxada por poucas tarefas). A incumbente média também é parecida. O
+limite é fixado em grande parte pelo trabalho do CPLEX e não pela solução inicial. A incumbente média (1,01) fica 60\% acima do
+limite (0,63): ainda não sabemos se o gargalo é o limite ou a incumbente, porque os logs do CPLEX e a telemetria estavam
+desligados.
+
+\subsection{Por vetor de pesos e por classe}
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \resizebox{\textwidth}{!}{\input{generated/tab_gap_peso.tex}}
+  \caption{Gap por vetor de pesos, nas tarefas analisadas.}
+  \label{tab:gap-peso}
+\end{table}
+
+\paragraph{O que a tabela mostra.} Cada linha é um vetor de pesos e ``n'' o número de
+tarefas analisadas com ele. As demais colunas são o gap médio e mediano de A e de B.
+
+\paragraph{Como interpretar.} O gap médio fica entre 34\% e 40\% em todos os vetores, com medianas de 37\% a 44\%. O
+vetor de pesos deixou de ser o que explica a variação do gap, que era de 6\% a 30\% na execução de 29/10. A e B se
+comportam da mesma forma em todos os vetores.
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \resizebox{\textwidth}{!}{\input{generated/tab_gap_classe.tex}}
+  \caption{Gap por classe de instância, nas tarefas analisadas.}
+  \label{tab:gap-classe}
+\end{table}
+
+\paragraph{O que a tabela mostra e como interpretar.} As mesmas colunas, agrupadas pela
+classe da instância. O gap médio é de 33\% a 34\% (classe 1), 40\% (classe 2) e 39\% (classe 3), e A e B se
+equivalem.
+
+\subsection{O que o gap mede: um cuidado}
+\label{sec:cuidado}
+
+O gap de 40\% não é uma falha nova: é a primeira medida do gap com o setup pesando 90\% da FO, e não 98,5\%. Nas execuções
+anteriores o f2 definia o pior desvio normalizado em 99,6\% a 99,8\% das tarefas, com desvio 15 vezes o dos outros
+custos, e o MIP provava um limite para um objetivo que era quase só o pior período de f2. Agora o f2 ainda define o
+pior desvio em 94\% das tarefas, mas por uma margem de 2,7 vezes, e o gap subiu. Isso não é uma melhora nem uma
+piora da solução: é a medida do mesmo método sobre um problema com a calibração dos targets diferente. A figura abaixo
+mostra os desvios normalizados por componente e quem atinge $\lambda$.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/boxplot_normalizado.png}
+  \caption{Desvios normalizados e ponderados $w_j p_{jt}/\tilde b_{jt}$ (eixo logarítmico) no método A
+  (900 tarefas). À esquerda, a soma no horizonte; no centro, o pior período (candidato a $\lambda$);
+  à direita, o componente que atinge $\lambda$.}
+  \label{fig:box-normalizado}
+\end{figure}
+
+O custo real de setup é, em mediana, \ratioCostTargetNew{} vezes o target (a maior razão entre os custos), o que indica
+que a calibração do target de f2 ainda é um ponto aberto. O relatório completo detalha a calibração dos targets.
+
+\section{Conclusões}
+
+\begin{enumerate}[leftmargin=*]
+  \item Nas \nPaired{} tarefas pareáveis, PSO + MIP e matheurística + MIP têm a mesma qualidade de solução
+  (diferença média $+1{,}01\%$, intervalo que inclui zero). A matheurística sozinha tem FO 49\% maior em média e é
+  pior em 97\% das tarefas.
+  \item A matheurística sozinha é mais cara em todos os componentes de custo (de 4,4\% a 14,1\%).
+  \item O MIP melhora a solução inicial da matheurística em média 38\% (mediana \gainMedian{}), contra cerca de 1\%
+  nas execuções anteriores.
+  \item O limite inferior é parecido nos dois métodos com MIP, e o gap de A é um pouco menor que o de B. O gap
+  mediano é de \gapMedianNew{} e quase não depende do vetor de pesos ou da classe.
+  \item A mudança do gap, de 0,4\% para \gapMedianNew{}, vem dos targets regenerados: entre as duas execuções só eles
+  mudaram, e a restrição de primeira necessidade sozinha não alterou o gap.
+  \item Os resultados valem para quase todo o conjunto: o MIP foi aceito em todas as 900 tarefas de A e de B.
+\end{enumerate}
+
+\paragraph{O que explorar a seguir.}
+\begin{itemize}[leftmargin=*]
+  \item Ligar a telemetria do solver numa execução curta (nós, limite na raiz e evolução da incumbente) para saber se o
+  gap vem do limite ou da incumbente. Os logs do CPLEX e a telemetria estavam desligados nesta execução.
+  \item Investigar a queda da matheurística sozinha.
+  \item Rever a calibração do target de f2 e o termo $\lambda=\max_{j,t}$.
+  \item Rodar $\alpha=0{,}01$, ainda não executado, e a classe de 30 clientes.
+\end{itemize}
+
+\end{document}

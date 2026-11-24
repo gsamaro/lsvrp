@@ -1,0 +1,136 @@
+{
+  "_comment": "Resumo das duas execuções anteriores de 20C, usado em comparacao_execucoes.py para a tabela de comparação. Os dados brutos dessas execuções não estão no repositório; os números vêm das tabelas dos relatórios gerados na época (R1: relatório de 02/11, R2: análise de 12/11) e das análises feitas nesta conversa. 'null' = não medido. f2_na_fo_pct, excesso_C_de_f2_pct e gap_restrito_*: calculados em 24/11 dos dados brutos da run 1 (pastas *_20261102 em out/), que ainda existem; a run 2 não tem dados brutos.",
+  "R1": {
+    "periodo": "02/11",
+    "commit": "6e3586",
+    "targets": "antigos (01/11)",
+    "restricao_primeira_necessidade": false,
+    "gap_A": {
+      "n": 895,
+      "media": 1.7,
+      "mediana": 0.4,
+      "p90": 4.5,
+      "max": 53.8,
+      "le5": 92,
+      "le10": 97,
+      "le20": 98
+    },
+    "gap_B_mip": {
+      "n": 900,
+      "media": 1.8,
+      "mediana": 0.4,
+      "p90": 4.6,
+      "max": 63.4,
+      "le5": 92,
+      "le10": 97,
+      "le20": 98
+    },
+    "rejeicoes": {
+      "A": 5,
+      "B": 5,
+      "C_faltantes": 1
+    },
+    "fo_media": {
+      "A": 6.4245,
+      "B": 6.4264,
+      "C": 6.4956
+    },
+    "A_contra_B": {
+      "media": -0.09,
+      "ic": [
+        -0.3,
+        0.13
+      ]
+    },
+    "A_contra_C": {
+      "media": -2.96,
+      "ic": [
+        -3.57,
+        -2.38
+      ]
+    },
+    "lambda_f2_pct": 99.6,
+    "soma_desvio_f2": 13.9,
+    "razao_pior_f2_outros": 15.8,
+    "razao_custo_alvo_f2": 2.13,
+    "ganho_mip_mediana_pct": 1.0,
+    "tempo_mediano_A_min": 52.3,
+    "f2_na_fo_pct": 98.5,
+    "excesso_C_de_f2_pct": 95.7,
+    "gap_restrito_B_pct": 2.8,
+    "gap_restrito_C_pct": 0.7
+  },
+  "R2": {
+    "periodo": "07/11 a 09/11",
+    "commit": "d02a4a",
+    "targets": "antigos (01/11)",
+    "restricao_primeira_necessidade": true,
+    "gap_A": {
+      "n": 891,
+      "media": 1.8,
+      "mediana": 0.4,
+      "p90": 4.7,
+      "max": 54.2,
+      "le5": 91,
+      "le10": 97,
+      "le20": 98
+    },
+    "gap_B_mip": {
+      "n": 900,
+      "media": 1.6,
+      "mediana": 0.4,
+      "p90": 4.5,
+      "max": 54.2,
+      "le5": 92,
+      "le10": 97,
+      "le20": 99
+    },
+    "rejeicoes": {
+      "A": 9,
+      "B": 14,
+      "C_faltantes": 2
+    },
+    "fo_media": {
+      "A": 6.4273,
+      "B": 6.4259,
+      "C": 6.5068
+    },
+    "A_contra_B": {
+      "media": 0.23,
+      "ic": [
+        0.05,
+        0.43
+      ]
+    },
+    "A_contra_C": {
+      "media": -3.12,
+      "ic": [
+        -3.8,
+        -2.5
+      ]
+    },
+    "lambda_f2_pct": 99.8,
+    "soma_desvio_f2": 13.9,
+    "razao_pior_f2_outros": 15.5,
+    "razao_custo_alvo_f2": null,
+    "ganho_mip_mediana_pct": 0.9,
+    "tempo_mediano_A_min": 50.7,
+    "f2_na_fo_pct": null,
+    "excesso_C_de_f2_pct": null,
+    "gap_restrito_B_pct": null,
+    "gap_restrito_C_pct": null
+  },
+  "alvos_antigos": {
+    "_comment": "Targets de 01/11 (sha256 24a71d36...), 150 instâncias de 20C, 12 períodos.",
+    "soma_f2_horizonte_media": 4620,
+    "f2_primeiros_4_periodos_pct": 22,
+    "media_por_periodo": {
+      "f1": 1007523,
+      "f2": 385,
+      "f3": 61029,
+      "f4": 107596,
+      "f5": 5516
+    },
+    "f2_real_primeiros_4_periodos_pct_R1": 56
+  }
+}
