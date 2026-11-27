@@ -1,0 +1,500 @@
+% Execução de produção de 20C de 25 a 26/11 (facility location em A e B, fluxo agregado em C), comparada
+% com a de 14 a 15/11.
+% Tabelas e figuras, nesta pasta: generate_report.py, targets_boxplots.py, comparacao_execucao_anterior.py
+% e telemetria.py (cada um traz o comando no docstring).
+
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{float}
+
+\geometry{margin=2.5cm}
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue}
+
+\input{generated/numbers.tex}
+\input{generated/numbers_bound.tex}
+\input{generated/numbers_targets.tex}
+\input{generated/numbers_comparacao.tex}
+\input{generated/numbers_telemetria.tex}
+
+\title{Execução de Produção de 25 a 26/11/2026\\
+       \large Facility location no MIP completo e fluxo agregado na matheurística}
+\author{Implementação do repositório LSVRP}
+\date{\today}
+
+\begin{document}
+\emergencystretch=2em
+
+\maketitle
+
+\begin{abstract}
+\sloppy
+Este documento analisa a quarta execução de produção no cluster (25 a 26/11/2026): três experimentos sobre
+as instâncias de 20 clientes (\nTasks{} tarefas por experimento, 1 thread, 3600~s de orçamento total por
+tarefa), com os mesmos targets e tempos da execução de 14 a 15/11. Duas mudanças de formulação foram
+aplicadas: a reformulação de \emph{facility location} no MIP completo (A e B) e o fluxo agregado no estágio
+restrito (C). O gap mediano de A caiu de \gapOldA{} para \gapNewA{} e o de B de \gapOldB{} para
+\gapNewB{}, principalmente pelo limite inferior, cuja variação mediana foi de \boundMedianA{}. No método C, a
+diferença média de FO por tarefa em relação à execução anterior foi de \foMeanC{}, e a distância de C para A passou, na mediana por tarefa, de \cOverAMedianOld{} para
+\cOverAMedianNew{}. A telemetria, ligada pela primeira vez em produção, mostra que o limite praticamente se
+estabiliza cedo e que a incumbente continua melhorando até o fim do tempo. O setup (f2) segue dominando a
+função objetivo.
+\end{abstract}
+
+\section{O que mudou}
+\label{sec:mudancas}
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \begin{tabular}{>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{5.9cm}}
+    \toprule
+    Item & 14 a 15/11 & 25 a 26/11 \\
+    \midrule
+    Commit & \texttt{489f4d0} & \texttt{4a62973} \\
+    Targets (sha256) & \texttt{6443ca74\ldots} & o mesmo \\
+    A: PSO + MIP & \texttt{pso\_mip\_polish\_sym\_nof1} & \texttt{pso\_mip\_polish\_fl}:
+      \texttt{facility\_location = echelon} \\
+    B: matheurística + MIP & \texttt{matheuristic\_mip\_polish\_sym\_nof1} &
+      \texttt{matheuristic\_mip\_polish\_fl}: idem, só no MIP completo \\
+    C: matheurística & \texttt{matheuristic\_nof1} & \texttt{matheuristic\_flow}:
+      \texttt{aggregated\_flow = true} \\
+    Telemetria do solver & desligada & ligada \\
+    \bottomrule
+  \end{tabular}
+  \caption{Diferenças entre as duas execuções. Instâncias, vetores de peso, $\alpha=0{,}99$, 1 thread, 3600~s
+  por tarefa, \emph{polishing} a partir de 3000~s, rotas simétricas e f1 fora do critério não mudaram.}
+  \label{tab:mudancas}
+\end{table}
+
+A telemetria é a segunda diferença de configuração. Ela usa um \emph{callback} informativo do CPLEX, e não
+medimos o seu custo isoladamente.
+
+\subsection{Reformulação de \emph{facility location}}
+
+Seja $n_{ps}$ a quantidade do produto $p$ que precisa obrigatoriamente ser produzida para o período $s$,
+descontados os estoques iniciais. Criam-se variáveis $w_{pts}\ge 0$ ($t\le s$), a parte da produção de $t$
+usada no requisito de $s$:
+\[
+  \sum_{t\le s} w_{pts} = n_{ps}, \qquad w_{pts}\le n_{ps}\,y_{pt}, \qquad \sum_{s\ge t} w_{pts}\le x_{pt}.
+\]
+A ligação $w_{pts}\le n_{ps}y_{pt}$ é muito mais apertada que a restrição de capacidade usual e corta apenas
+setups fracionários, de modo que o ótimo inteiro não muda. Aplicada ao MIP completo, nos métodos A e B; o
+estágio restrito de B não a usa.
+
+\subsection{Fluxo agregado}
+
+No estágio restrito os arcos seguem a ordem do TSP, e a rede é acíclica. As cargas por produto $R_{pikt}$ são
+trocadas por uma carga total $F_{ikt}=\sum_p R_{pikt}$. A relaxação linear é a mesma e a carga por produto é
+reconstruída depois de resolver. Aplicado só no método C.
+
+\section{Comparação com a execução de 14 a 15/11}
+\label{sec:comparacao}
+
+Como targets, instâncias, pesos e tempos são os mesmos, os valores de FO são comparáveis tarefa a tarefa.
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \resizebox{\textwidth}{!}{\input{generated/tab_comparacao.tex}}
+  \caption{Indicadores de cada método nas duas execuções. ``Limite mediano'' é
+  $\mathrm{FO}\,(1-\mathrm{gap})$.}
+  \label{tab:comparacao}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \small
+  \resizebox{\textwidth}{!}{\input{generated/tab_comparacao_fo.tex}}
+  \caption{Diferença relativa da FO, $(\mathrm{novo}-\mathrm{antigo})/\mathrm{antigo}$, por tarefa. Negativo
+  é melhora. ``Igual'' usa tolerância de $0{,}01\%$. Intervalo por \emph{bootstrap} (4000 reamostragens).}
+  \label{tab:comparacao-fo}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figures/production-run-comparacao-gap-cdf.pdf}
+  \caption{Distribuição acumulada do gap nas duas execuções.}
+  \label{fig:comparacao-gap}
+\end{figure}
+
+\paragraph{Leitura.} O gap de A caiu em \gapDownA{} das tarefas e o de B em \gapDownB{}. A FO melhorou em
+\foBetterA{} das tarefas de A, mas a mediana da melhora é pequena (\foMedianA{}): na tarefa típica a solução é
+quase a mesma e o que mudou foi o limite. A média (\foMeanA{}) é maior que a mediana porque há uma cauda de
+tarefas com melhora grande. Há também piora em 21\% das tarefas de A e 19\% das de B. Em C a melhora é grande e
+generalizada (mediana \foMedianC{}).
+
+\subsection{Controle de reprodutibilidade}
+
+O estágio restrito de B tem a mesma configuração nas duas execuções (a reformulação não o atinge e o fluxo
+agregado não está ligado em B). Nas \controlTasks{} tarefas, ele deu a mesma FO (diferença abaixo de $0{,}01\%$)
+em \controlEqual{} delas, apesar de terminar por limite de tempo. Isso indica que as diferenças observadas entre
+as execuções não são ruído de repetição.
+
+\subsection{Validade do facility location}
+
+Para cada tarefa tomamos a melhor solução encontrada por qualquer método nas duas execuções. O número de
+limites inferiores, novos ou antigos, acima dessa solução foi \boundViolations{}. Isso não prova a validade,
+que decorre do argumento matemático e dos testes unitários, mas não há sinal de corte de soluções ótimas.
+
+\subsection{De onde vem a queda do gap}
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_decomposicao.tex}
+  \caption{Gap mediano cruzando limite e incumbente das duas execuções. ``Só o limite novo'' usa a incumbente
+  de 14/11 com o limite de 25/11, e ``só a incumbente nova'' o contrário.}
+  \label{tab:decomposicao}
+\end{table}
+
+A maior parte da queda vem do limite: com o limite novo e a incumbente antiga o gap de A já seria
+\gapOnlyBoundA{}, contra \gapOnlyIncumbentA{} com a incumbente nova e o limite antigo. As duas parcelas não
+somam exatamente o total. O limite de A subiu em \boundUpA{} das tarefas, com mediana de \boundMedianA{} e média
+de \boundMeanA{}.
+
+\subsection{O estágio restrito de C}
+
+\begin{table}[H]
+  \centering
+  \small
+  \resizebox{\textwidth}{!}{\input{generated/tab_estagios.tex}}
+  \caption{Estágio restrito do método C (3600~s). Medianas por tarefa.}
+  \label{tab:estagios}
+\end{table}
+
+Com um terço das variáveis, o estágio restrito termina com gap próprio menor (\cGapNew{} contra \cGapOld{}),
+solução melhor e limite um pouco mais alto. A relaxação linear é a mesma, então o ganho vem de o CPLEX
+processar um modelo menor no mesmo tempo. O excesso de FO de C sobre A, que vinha em \cExcessFTwoOld{} de f2,
+continua vindo de f2 (\cExcessFTwoNew{}).
+
+\subsection{Distância à melhor solução conhecida}
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_melhor_conhecida.tex}
+  \caption{Excesso da FO de cada método e execução sobre a melhor solução conhecida da tarefa (a menor entre os
+  seis resultados). ``É a melhor'' é a fração de tarefas em que o resultado atinge esse valor (tolerância de
+  $0{,}01\%$).}
+  \label{tab:melhor-conhecida}
+\end{table}
+
+Juntando a melhor solução e o melhor limite de todas as execuções com estes targets, o gap ainda é de
+\combinedGapMedian{} na mediana (média \combinedGapMean{}, P90 \combinedGapPNinety{}). Não sabemos quanto dele é
+limite fraco e quanto é solução ainda não encontrada.
+
+\subsection{Por vetor de pesos}
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \resizebox{\textwidth}{!}{\input{generated/tab_comparacao_peso.tex}}
+  \caption{Gap mediano nas duas execuções e variação mediana da FO ($\Delta$FO, negativo é melhora), por vetor
+  de pesos.}
+  \label{tab:comparacao-peso}
+\end{table}
+
+A queda do gap aparece em todos os vetores (por exemplo, de 37,4\% para 17,2\% no melhor caso de A e de 43,9\%
+para 28,0\% no pior).
+
+\section{A execução de 25 a 26/11}
+
+\subsection{Experimentos e completude}
+
+Os três experimentos rodaram em sequência no mesmo job, de 25/11 16:36 a 26/11 16:40, cerca de 24 horas.
+
+\begin{table}[H]
+  \centering
+  \small
+  \resizebox{\textwidth}{!}{\input{generated/tab_execucao.tex}}
+  \caption{Resumo da execução. O tempo é o \texttt{solver\_time} do componente que produziu a solução final.}
+  \label{tab:execucao}
+\end{table}
+
+A e B estão completos. Em C falta uma tarefa:
+
+\input{generated/missing_tasks.tex}
+
+O log registra que a incumbente do estágio restrito foi rejeitada pela validação de
+\emph{Produção/setup/capacidade}; como C usa esse estágio como solução final, a tarefa ficou sem resultado. A
+causa da rejeição não foi investigada. Em A e B nenhuma solução do MIP foi rejeitada.
+
+\paragraph{Ciclos sem ligação com a planta.} O log registra, em A e em B, a remoção de arcos de ciclos
+desconectados da planta de soluções do MIP (484 registros em A e 462 em B; em 14/11 eram 412 e 411). A FO
+reportada é a da solução limpa, e o gap é o do CPLEX; por isso o limite calculado como
+$\mathrm{FO}\,(1-\mathrm{gap})$ pode diferir em até 1,5\% do limite do estágio em B.
+
+\section{Impacto dos métodos}
+
+\subsection{Distribuição e comparações pareadas}
+
+\begin{table}[H]
+  \centering
+  \small
+  \resizebox{\textwidth}{!}{\input{generated/tab_fo_dist.tex}}
+  \caption{FO por fluxo, todas as tarefas disponíveis (menor é melhor). Só são comparáveis os métodos nas
+  mesmas tarefas.}
+  \label{tab:fo-dist}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \input{generated/tab_pareada_todas.tex}
+  \caption{Comparação pareada nas \nCommon{} tarefas presentes nos três experimentos: diferença relativa
+  $(\mathrm{FO}_1-\mathrm{FO}_2)/\mathrm{FO}_2$; negativo indica o primeiro melhor.}
+  \label{tab:pareada}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figures/production-run-fo-diff-cdf.pdf}
+  \caption{Distribuição acumulada da diferença relativa da FO em relação ao método C (eixo cortado em
+  $-60\%$ e $30\%$).}
+  \label{fig:fo-diff}
+\end{figure}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{A e B não se distinguem:} A é melhor em 52\% das tarefas, mediana $-0{,}01\%$, média
+  $+0{,}42\%$ com intervalo que inclui zero.
+  \item \textbf{A e B continuam melhores que C,} em 88\% das tarefas, com mediana de $-8\%$ e média de $-13\%$.
+  Em 14 a 15/11 a diferença era muito maior (C ficava \cOverAMedianOld{} acima de A na mediana, contra
+  \cOverAMedianNew{} agora). Em média, C está \cOverAMeanNew{} acima de A (antes \cOverAMeanOld{}).
+\end{itemize}
+
+\subsection{Por vetor de pesos e por classe}
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_fo_peso.tex}
+  \caption{FO média por vetor de pesos. Só as colunas de uma mesma linha são comparáveis.}
+  \label{tab:fo-peso}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_fo_classe.tex}
+  \caption{FO média por classe de instância.}
+  \label{tab:fo-classe}
+\end{table}
+
+C tem a maior FO média em todos os vetores (de 16\% a 29\% acima de A) e em todas as classes (de 18\% a 22\%).
+
+\subsection{Composição da solução}
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_componentes.tex}
+  \caption{Média dos totais de cada custo no horizonte, nas \nClean{} tarefas comuns.}
+  \label{tab:componentes}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/boxplot_componentes.png}
+  \caption{Custo total no horizonte por tarefa e método.}
+  \label{fig:box-componentes}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/boxplot_componentes_relativo.png}
+  \caption{Variação do custo de B e de C em relação a A, por tarefa.}
+  \label{fig:box-relativo}
+\end{figure}
+
+C é mais caro que A em todos os custos variáveis do critério, mas por menos de 6\% na média (f2 2,9\%, f3 4,8\%,
+f4 2,9\%, f5 5,4\%). A distância em FO é bem maior que essas porque a FO mede desvios acima dos targets, e não o
+custo total.
+
+\begin{table}[H]
+  \centering
+  \small
+  \resizebox{\textwidth}{!}{\input{generated/tab_composicao_fo.tex}}
+  \caption{Participação média de cada custo no \emph{valor} da FO,
+  $\alpha\lambda + (1-\alpha)\sum_{j,t} w_j p_{jt}/\tilde b_{jt}$, nas \nClean{} tarefas comuns. O termo
+  $\alpha\lambda$ é atribuído ao custo que atinge o máximo.}
+  \label{tab:composicao-fo}
+\end{table}
+
+\subsection{Quanto o MIP melhora a matheurística}
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_ganho_mip.tex}
+  \caption{Melhora relativa da FO do MIP sobre a solução do estágio restrito de B (180~s).}
+  \label{tab:ganho-mip}
+\end{table}
+
+O estágio restrito de B continua partindo de uma solução fraca (FO média \startMeanB{}, contra \finalMeanB{} ao
+final), porque nada mudou nele. O fluxo agregado, que melhorou o estágio restrito de C, não foi testado ali.
+
+\section{Gap}
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \resizebox{\textwidth}{!}{\input{generated/tab_gap_dist.tex}}
+  \caption{Distribuição do gap. ``Gap 0'' é o número de tarefas com ótimo provado.}
+  \label{tab:gap-dist}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figures/production-run-gap-cdf.pdf}
+  \caption{Distribuição acumulada do gap em 25 a 26/11.}
+  \label{fig:gap-cdf}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_bound.tex}
+  \caption{Limite inferior, incumbente e gap médios.}
+  \label{tab:bound}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \resizebox{\textwidth}{!}{\input{generated/tab_gap_peso.tex}}
+  \caption{Gap por vetor de pesos.}
+  \label{tab:gap-peso}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \resizebox{\textwidth}{!}{\input{generated/tab_gap_classe.tex}}
+  \caption{Gap por classe de instância.}
+  \label{tab:gap-classe}
+\end{table}
+
+\begin{itemize}[leftmargin=*]
+  \item 41\% das tarefas de A têm gap de 20\% ou menos e 25\% de 10\% ou menos. Nenhuma tem ótimo provado.
+  \item O gap médio de A fica entre 17\% e 26\% conforme o vetor de pesos, e entre 21\% e 23\% por classe.
+  \item A e B têm distribuições de gap praticamente iguais.
+\end{itemize}
+
+\section{O que a telemetria mostra}
+\label{sec:telemetria}
+
+Os tempos contam desde o início da tarefa, incluindo o que roda antes do MIP: o PSO, e em B também o TSP e o
+estágio restrito.
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_telemetria.tex}
+  \caption{Medianas por tarefa. ``Início da ramificação'' é o primeiro registro com nós processados.}
+  \label{tab:telemetria}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_telemetria_tempo.tex}
+  \caption{Gap, incumbente e limite em instantes da tarefa, medianas. ``inc./final'' e ``lim./final'' são o
+  valor no instante dividido pelo valor final.}
+  \label{tab:telemetria-tempo}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/production-run-telemetria.pdf}
+  \caption{Evolução mediana da incumbente e do limite, relativas ao valor final de cada tarefa. A telemetria não
+  registra eventos durante o \emph{polishing}; o ponto preto é o resultado final.}
+  \label{fig:telemetria}
+\end{figure}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Antes do MIP} passam \beforeMipA~s em A (\beforeMipShareA{} do orçamento) e \beforeMipB~s em B
+  (\beforeMipShareB{}).
+  \item \textbf{A raiz} leva cerca de \rootSecondsA~s do MIP. O primeiro limite da raiz vale \firstRootShareA{} do
+  limite final, e ao começar a ramificar já são \branchShareA{}.
+  \item \textbf{Depois disso o limite anda pouco:} aos 1800~s falta \boundAtEighteenA{} para o valor final. A
+  mediana de nós processados é \nodesMedianA{}.
+  \item \textbf{A incumbente melhora o tempo todo:} aos 1800~s ela está \incAtEighteenA{} acima da final, em
+  mediana, e aos 3000~s \incAtThirtyA{}.
+\end{itemize}
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_telemetria_polishing.tex}
+  \caption{Melhora da incumbente entre 3000~s e o fim da tarefa, relativa ao valor em 3000~s.}
+  \label{tab:telemetria-polishing}
+\end{table}
+
+No período de \emph{polishing} a melhora é pequena na mediana (\polishGainMedianA{} em A) e grande numa parte das
+tarefas (média \polishGainMeanA{}; mais de 5\% em \polishShareFiveA{} delas). Sem uma execução sem
+\emph{polishing} não dá para atribuir essa melhora a ele.
+
+\paragraph{Interpretação.} Como o limite se estabiliza e a incumbente ainda cai no fim do tempo, é provável que
+parte do gap restante seja da incumbente, e que mais tempo de MIP ou uma busca primal melhor ajudem. É uma
+inferência a partir das curvas, não um teste. A incumbente que o MIP recebe no início é muito pior que a final,
+tanto em A quanto em B, e os dois métodos terminam iguais.
+
+\section{Targets e dominância do setup}
+\label{sec:alvos}
+
+Os targets são os mesmos de 14 a 15/11, e a estrutura da função objetivo também.
+
+\begin{table}[H]
+  \centering
+  \small
+  \resizebox{\textwidth}{!}{\input{generated/tab_btilde.tex}}
+  \caption{Target ajustado $\tilde b$ e custo real por período (todas as tarefas de A).}
+  \label{tab:btilde}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/boxplot_normalizado.png}
+  \caption{Desvios normalizados e ponderados no experimento A e componente que atinge $\lambda$.}
+  \label{fig:box-normalizado}
+\end{figure}
+
+O f2 responde por \fTwoShareNew{} do valor da FO em A (\fTwoShareOld{} em 14 a 15/11), atinge $\lambda$ em
+\shareLambdaFTwo{} das tarefas e, no pior período, tem desvio \ratioWorstFTwo{} vezes o maior dos outros. A
+reformulação melhorou o limite sem mudar essa estrutura.
+
+\section{Conclusões e pontos em aberto}
+
+\begin{enumerate}[leftmargin=*]
+  \item O \emph{facility location} reduziu o gap mediano de \gapOldA{} para \gapNewA{} em A e de \gapOldB{} para
+  \gapNewB{} em B, principalmente pelo limite. A diferença média de FO por tarefa foi de \foMeanA{} em A e
+  \foMeanB{} em B.
+  \item O fluxo agregado reduziu a FO de C (diferença média por tarefa de \foMeanC{}) e aproximou C de A.
+  \item PSO + MIP e matheurística + MIP continuam equivalentes.
+  \item O limite se estabiliza cedo e a incumbente melhora até o fim.
+  \item O gap restante é de \combinedGapMedian{} mesmo com a melhor solução e o melhor limite conhecidos.
+  \item A função objetivo continua dominada pelo setup.
+\end{enumerate}
+
+\paragraph{Próximos passos.}
+\begin{itemize}[leftmargin=*]
+  \item Rodar o método B com o fluxo agregado no estágio restrito (experimento
+  \texttt{matheuristic\_mip\_\allowbreak polish\_fl\_\allowbreak flow}), que muda uma única opção em relação a B desta
+  execução.
+  \item Medir se o tempo gasto antes do MIP (sobretudo o PSO) compensa.
+  \item Rever a calibração do target de f2 e o termo $\lambda=\max_{j,t}$.
+  \item Rodar $\alpha=0{,}01$, ainda não executado, e a classe de 30 clientes.
+  \item Investigar a rejeição da tarefa ausente em C.
+\end{itemize}
+
+\end{document}

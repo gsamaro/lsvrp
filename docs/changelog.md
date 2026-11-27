@@ -5,6 +5,7 @@
 ### New
 
 - Configured the next 20C production run (`config/config.json`) with a single experiment, `matheuristic_mip_polish_fl_flow`: method B of the run of 25/11 (`matheuristic_mip_polish_fl`) plus `solver.aggregated_flow: true`, which only reaches the restricted stage of the matheuristic. The resolved configurations differ only in the name, the output folder, the telemetry id and that option. The three experiments of 25/11 are no longer listed, so a submission does not rerun them (`matheuristic_flow` ended with 899 of 900 tasks and would otherwise run again).
+- Reports of the run of 25/11 against the run of 14/11 in `docs/gap-analysis/production-run-20261125/` (full and paired), with the generators of the tables, the task-by-task comparison and the telemetry analysis.
 
 ## 2026-11-07
 
