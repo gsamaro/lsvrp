@@ -170,43 +170,18 @@
   },
   "experiments": [
     {
-      "name": "pso_mip_polish_fl",
-      "overrides": {
-        "solver": {
-          "facility_location": "echelon",
-          "polishing": {
-            "after_seconds": 3000
-          }
-        }
-      }
-    },
-    {
-      "name": "matheuristic_mip_polish_fl",
+      "name": "matheuristic_mip_polish_fl_flow",
       "overrides": {
         "solver": {
           "method": "GUROBY",
           "facility_location": "echelon",
+          "aggregated_flow": true,
           "polishing": {
             "after_seconds": 3000
           },
           "matheuristic": {
             "enabled": true,
             "use_as": "exact_start"
-          }
-        }
-      }
-    },
-    {
-      "name": "matheuristic_flow",
-      "overrides": {
-        "solver": {
-          "aggregated_flow": true,
-          "matheuristic": {
-            "enabled": true,
-            "use_as": "final",
-            "restricted": {
-              "time_limit": 3600
-            }
           }
         }
       }
