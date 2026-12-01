@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01
+
+### Fixes
+
+- `validate_targets` took the number of periods from the instance name. `PRP1_C5_P2_V1_T2_S1.dat` has three periods, so a multiobjective run of `DATA_PRP_5C` would stop before starting, and a job with several experiments would run none of them. The check now uses the number declared in the file.
+
 ## 2026-11-30
 
 ### Fixes

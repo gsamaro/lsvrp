@@ -58,6 +58,15 @@ def test_complete_targets_pass(workspace):
     validate_targets()
 
 
+def test_the_periods_of_the_file_prevail_over_the_name(workspace, tmp_path):
+    workspace.configure()
+    header = "Number of Customers = 5\nNumber of Periods = 4\n"
+    (tmp_path / "data" / "DATA_PRP_5C" / workspace.names[0]).write_text(header)
+    workspace.write({workspace.names[0]: 4, workspace.names[1]: 3})
+
+    validate_targets()  # the name of the first instance says three periods
+
+
 def test_missing_file_fails_before_any_task(workspace):
     workspace.configure()
 

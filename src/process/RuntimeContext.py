@@ -98,6 +98,17 @@ def validate_runtime_context(context, log):
         raise RuntimeError("Build target not supported for multiobjective.")
 
 
+def _instance_periods(path, name):
+    """Periods declared in the instance file, or in its name when it declares none.
+
+    The name is not reliable: ``PRP1_C5_P2_V1_T2_S1.dat`` has three periods.
+    """
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        declared = re.search(r"Number of Periods\s*=\s*(\d+)", handle.read(2000))
+    found = declared or re.search(r"_T(\d+)_", name)
+    return int(found.group(1)) if found else None
+
+
 def validate_targets(log=None):
     """Fail before any queue time is spent when the goal targets are unusable.
 
@@ -120,9 +131,9 @@ def validate_targets(log=None):
         instance_dir, Config.get_nested("instance", "files")
     ):
         key = normalize_instance_file_key(f"{instance_dir}{data}/{name}")
-        periods = re.search(r"_T(\d+)_", name)
+        periods = _instance_periods(f"{instance_dir}{data}/{name}", name)
         rows = targets.get(key, [])
-        if not rows or (periods and len(rows) != int(periods.group(1))):
+        if not rows or (periods and len(rows) != periods):
             incomplete.append(name)
     if incomplete:
         raise RuntimeError(
