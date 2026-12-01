@@ -9,6 +9,18 @@ class MainImportTestCase(unittest.TestCase):
     def test_main_imports_without_missing_helper_modules(self):
         self.assertIsNotNone(main)
 
+    def test_experiments_can_be_chosen_on_the_command_line(self):
+        self.assertIsNone(main.parse_experiments([]))
+        self.assertEqual(main.parse_experiments(["--experiments", "a, b"]), ["a", "b"])
+        with patch("main.Config.get", return_value=[{"name": "a"}]), patch(
+            "main.run_experiments", return_value=[]
+        ) as run_experiments:
+            main.main(["--experiments", "a"])
+        run_experiments.assert_called_once_with(["a"])
+        with patch("main.Config.get", return_value=None):
+            with self.assertRaises(ValueError):
+                main.main(["--experiments", "a"])
+
     def test_main_delegates_runtime_flow(self):
         context = RuntimeContext(
             run_tag="test-run",
@@ -64,7 +76,7 @@ class MainImportTestCase(unittest.TestCase):
             with self.assertRaises(SystemExit) as raised:
                 main.main()
 
-        run_experiments.assert_called_once_with()
+        run_experiments.assert_called_once_with(None)
         run_single.assert_not_called()
         self.assertEqual(raised.exception.code, 1)
 

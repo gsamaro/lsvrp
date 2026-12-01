@@ -273,9 +273,28 @@ def _max_tasks(experiments):
     return largest
 
 
-def run_experiments():
-    """Run every configured experiment; returns the names of those that failed."""
+def select_experiments(experiments, only):
+    """The experiments named in ``only`` (configured order); all of them when ``None``.
+
+    Lets several jobs share one ``config.json``, each running its own experiments.
+    The selection is not part of the configuration, so fingerprints do not change.
+    """
+    if only is None:
+        return experiments
+    names = [name for name, _ in experiments]
+    unknown = [name for name in only if name not in names]
+    if unknown or not only:
+        raise ValueError(
+            f"experimentos inexistentes em config.experiments: {unknown or only}; "
+            f"configurados: {names}"
+        )
+    return [item for item in experiments if item[0] in only]
+
+
+def run_experiments(only=None):
+    """Run the configured experiments (or only those named); returns those that failed."""
     experiments = Config.experiments()  # validates every experiment up front
+    experiments = select_experiments(experiments, only)
     base = Config.snapshot()
     managed = bool(base.get("experiments"))
     base_workers = Config.get_nested("workers", "num")

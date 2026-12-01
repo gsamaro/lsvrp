@@ -1,6 +1,9 @@
 """Several experiments in one job: sequential runs, resume and pairing keys."""
 
+import json
 import os
+import re
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
@@ -342,3 +345,25 @@ def test_pairing_keys_default_to_the_default_experiment():
 
     assert set(keyed["experiment"]) == {"default"}
     assert keyed["instance_key"].str.contains("PRP1_C20").all()
+
+
+def test_only_the_named_experiments_run_and_in_the_configured_order():
+    experiments = [("a", {}), ("b", {}), ("c", {})]
+
+    assert runner.select_experiments(experiments, None) == experiments
+    assert [n for n, _ in runner.select_experiments(experiments, ["c", "a"])] == ["a", "c"]
+    for wrong in (["a", "d"], []):
+        with pytest.raises(ValueError, match="inexistentes"):
+            runner.select_experiments(experiments, wrong)
+
+
+def test_the_queue_scripts_split_the_configured_experiments():
+    """5C on paralela, the rest on memshort: each experiment in exactly one script."""
+    root = Path(__file__).resolve().parents[1]
+    configured = json.loads((root / "config" / "config.json").read_text())["experiments"]
+    submitted = []
+    for script in ("script_paralela_5c.sh", "script_memshort.sh"):
+        text = (root / script).read_text().replace("\\\n", " ")
+        submitted += re.search(r"--experiments\s+(\S+)", text).group(1).split(",")
+
+    assert sorted(submitted) == sorted(item["name"] for item in configured)

@@ -1,3 +1,4 @@
+import argparse
 import sys
 
 from config import Config
@@ -42,15 +43,31 @@ def run_single():
     finalize_postprocessing(postprocessing, context.run_tag, context.build_target)
 
 
-def main():
+def parse_experiments(arguments):
+    """Names given with ``--experiments a,b``; ``None`` runs every experiment."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--experiments",
+        help="comma-separated names of config.experiments to run (default: all)",
+    )
+    value = parser.parse_args(arguments).experiments
+    if value is None:
+        return None
+    return [name.strip() for name in value.split(",") if name.strip()]
+
+
+def main(arguments=()):
+    only = parse_experiments(list(arguments))
+    if only is not None and not Config.get("experiments"):
+        raise ValueError("--experiments exige config.experiments")
     if Config.get("experiments"):
         # Several configurations in one job: each one runs to completion (with its
         # union_results) before the next one starts.
-        if run_experiments():
+        if run_experiments(only):
             sys.exit(1)
         return
     run_single()
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])
