@@ -36,6 +36,7 @@ sys.path.insert(0, str(HERE.parent))
 
 from common import (
     composition_table,
+    geometric_change,
     fo_composition,  # noqa: E402
     COLORS,
     EXPECTED_TASKS,
@@ -151,9 +152,10 @@ def main():
             pct(d.median(), 2).replace("%", "\\%") if False else pct(d.median(), 2),
             pct(d.mean(), 2),
             f"[{pct(lo, 2)}; {pct(hi, 2)}]",
+            pct(geometric_change(x.loc[d.index], y.loc[d.index])[0], 2),
         ]
 
-    cols = ["Compara\u00e7\u00e3o (1\u00ba contra 2\u00ba)", "n", "1\u00ba melhor", "Empate", "Mediana", "M\u00e9dia", "IC 95\\% da m\u00e9dia"]
+    cols = ["Compara\u00e7\u00e3o (1\u00ba contra 2\u00ba)", "n", "1\u00ba melhor", "Empate", "Mediana", "M\u00e9dia", "IC 95\\% da m\u00e9dia", "M\u00e9dia geom."]
     rows = [
         paired(A.FO, B.FO, common, "A contra B"),
         paired(A.FO, C.FO, common, "A contra C"),
@@ -161,13 +163,13 @@ def main():
         paired(B.mip_fo, C.FO, common, "B (MIP) contra C"),
         paired(A.FO, B.mip_fo, common, "A contra B (MIP)"),
     ]
-    write("tab_pareada_todas.tex", table(cols, rows, spec="lrrrrrr"))
+    write("tab_pareada_todas.tex", table(cols, rows, spec="lrrrrrrr"))
     rows = [
         paired(A.FO, B.FO, clean, "A contra B"),
         paired(A.FO, C.FO, clean, "A contra C"),
         paired(B.FO, C.FO, clean, "B contra C"),
     ]
-    write("tab_pareada_limpo.tex", table(cols, rows, spec="lrrrrrr"))
+    write("tab_pareada_limpo.tex", table(cols, rows, spec="lrrrrrrr"))
 
     # ---- by weight vector and by class (reported FO)
     def by_group(group_col, label_fn):

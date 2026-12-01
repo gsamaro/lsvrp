@@ -32,6 +32,7 @@ sys.path.insert(0, str(HERE.parent))
 
 from common import (
     composition_table,
+    geometric_change,
     fo_composition,  # noqa: E402
     COLORS,
     EXPERIMENTS,
@@ -121,11 +122,12 @@ def main():
             pct(d.median(), 2),
             pct(d.mean(), 2),
             f"[{pct(lo, 2)}; {pct(hi, 2)}]",
+            pct(geometric_change(x, y)[0], 2),
         ]
 
-    cols = ["Comparação (1º contra 2º)", "n", "1º melhor", "Empate", "Mediana", "Média", "IC 95\\% da média"]
+    cols = ["Comparação (1º contra 2º)", "n", "1º melhor", "Empate", "Mediana", "Média", "IC 95\\% da média", "Média geom."]
     comparisons = (("A contra B", A.FO, B.FO, "AB"), ("A contra C", A.FO, C.FO, "AC"), ("B contra C", B.FO, C.FO, "BC"))
-    write("tab_pareada.tex", table(cols, [paired_row(x, y, label) for label, x, y, _ in comparisons], spec="lrrrrrr"))
+    write("tab_pareada.tex", table(cols, [paired_row(x, y, label) for label, x, y, _ in comparisons], spec="lrrrrrrr"))
 
     # worked example: the task whose A-versus-C difference is closest to the median
     target = d_ac.sub(d_ac.median()).abs().idxmin()

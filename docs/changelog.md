@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-30
+
+### Fixes
+
+- Reports of the run of 25/11 (`docs/gap-analysis/production-run-20261125/`): the claim that the differences between runs were not repetition noise, drawn from the restricted stage of B returning the same value, was wrong. With the same start and the same model the final FO of the full MIP differs by more than 5% in 21% of the tasks. Differences between runs are now summarised by the geometric mean (`geometric_change`), the paired method tables show it next to the arithmetic mean, and the run of 28/11 (B with the aggregated flow, no effect on the final result) was added, with its generator `completo/fluxo_em_b.py`.
+
 ## 2026-11-27
 
 ### New

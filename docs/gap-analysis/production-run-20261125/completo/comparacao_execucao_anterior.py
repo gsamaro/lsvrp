@@ -5,7 +5,7 @@ Both runs use the same targets (sha256 ``6443ca74...``), instances, weights and 
 objective values are comparable task by task. Writes to ``generated/``:
 
 * ``tab_comparacao.tex``            indicators of each method in the two runs;
-* ``tab_comparacao_fo.tex``         paired relative difference of the objective;
+* ``tab_comparacao_fo.tex``         paired relative difference of the objective (geometric mean);
 * ``tab_decomposicao.tex``          median gap crossing bound and incumbent of the two runs;
 * ``tab_estagios.tex``              restricted stage of B (control) and of C;
 * ``tab_melhor_conhecida.tex``      distance to the best solution found by any method in either run;
@@ -44,8 +44,8 @@ from common import (  # noqa: E402
     EXPERIMENTS,
     LABELS,
     PREVIOUS,
-    bootstrap_mean_ci,
     fo_composition,
+    geometric_change,
     load_stages,
     load_union,
     num,
@@ -120,7 +120,7 @@ def main():
     for key in "ABC":
         i = common[key]
         d = (new[key].FO[i] - old[key].FO[i]) / old[key].FO[i]
-        lo, hi = bootstrap_mean_ci(d.values)
+        mean, lo, hi = geometric_change(new[key].FO[i], old[key].FO[i])
         rows.append(
             [
                 f"{key}. {LABELS[key]}",
@@ -129,14 +129,16 @@ def main():
                 pct((d.abs() <= 1e-4).mean(), 0),
                 pct((d > 1e-4).mean(), 0),
                 signed(d.median(), 2),
-                signed(d.mean(), 2),
+                signed(mean, 2),
                 f"[{signed(lo, 2)}; {signed(hi, 2)}]",
             ]
         )
-        macros[f"foMean{key}"] = signed(d.mean(), 1)
+        macros[f"foMean{key}"] = signed(mean, 1)
+        macros[f"foBetterFive{key}"] = pct((d < -0.05).mean(), 0)
+        macros[f"foWorseFive{key}"] = pct((d > 0.05).mean(), 0)
         macros[f"foMedian{key}"] = signed(d.median(), 1)
         macros[f"foBetter{key}"] = pct((d < -1e-4).mean(), 0)
-    columns = ["Método", "n", "Melhorou", "Igual", "Piorou", "Mediana", "Média", "IC 95\\% da média"]
+    columns = ["Método", "n", "Melhorou", "Igual", "Piorou", "Mediana", "Média geom.", "IC 95\\% (geom.)"]
     write("tab_comparacao_fo.tex", table(columns, rows, spec="lrrrrrrr"))
 
     # ---- what moved the gap: cross bound and incumbent of the two runs

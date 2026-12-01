@@ -106,6 +106,18 @@ def bootstrap_mean_ci(values, seed=0, draws=4000):
     return float(np.percentile(means, 2.5)), float(np.percentile(means, 97.5))
 
 
+def geometric_change(x, y):
+    """Geometric mean of ``x / y - 1`` over paired tasks, with its bootstrap 95% interval.
+
+    The arithmetic mean of ratios is biased upward when both runs are noisy, so differences between
+    runs or methods are summarised by the geometric mean.
+    """
+    logs = np.log(np.asarray(x, float) / np.asarray(y, float))
+    logs = logs[~np.isnan(logs)]
+    low, high = bootstrap_mean_ci(logs)
+    return float(np.expm1(logs.mean())), float(np.expm1(low)), float(np.expm1(high))
+
+
 # ------------------------------------------------------------------ FO composition
 
 

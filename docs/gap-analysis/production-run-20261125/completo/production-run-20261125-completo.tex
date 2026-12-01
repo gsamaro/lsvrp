@@ -1,7 +1,8 @@
 % Execução de produção de 20C de 25 a 26/11 (facility location em A e B, fluxo agregado em C), comparada
 % com a de 14 a 15/11.
 % Tabelas e figuras, nesta pasta: generate_report.py, targets_boxplots.py, comparacao_execucao_anterior.py
-% e telemetria.py (cada um traz o comando no docstring).
+% e telemetria.py; fluxo_em_b.py para a execução de 28/11 (cada um traz o comando no docstring).
+% Revisado em 30/11: o controle de reprodutibilidade da versão anterior estava errado.
 
 \documentclass[11pt,a4paper]{article}
 
@@ -25,6 +26,7 @@
 \input{generated/numbers_targets.tex}
 \input{generated/numbers_comparacao.tex}
 \input{generated/numbers_telemetria.tex}
+\input{generated/numbers_fluxob.tex}
 
 \title{Execução de Produção de 25 a 26/11/2026\\
        \large Facility location no MIP completo e fluxo agregado na matheurística}
@@ -36,6 +38,12 @@
 
 \maketitle
 
+\noindent\textbf{Revisão de 30/11.} A primeira versão afirmava que as diferenças entre as execuções não eram
+ruído de repetição, porque o estágio restrito de B tinha dado o mesmo valor nas duas. Essa inferência estava
+errada: o MIP completo, limitado por tempo, varia entre repetições (Seção~\ref{sec:ruido}). As conclusões
+agregadas sobre gap, limite e FO se mantêm; as contagens por tarefa incluem ruído. As médias das diferenças
+passaram a ser geométricas, e foi acrescentada a execução de 28/11 (Seção~\ref{sec:fluxo-b}).
+
 \begin{abstract}
 \sloppy
 Este documento analisa a quarta execução de produção no cluster (25 a 26/11/2026): três experimentos sobre
@@ -44,7 +52,7 @@ tarefa), com os mesmos targets e tempos da execução de 14 a 15/11. Duas mudan�
 aplicadas: a reformulação de \emph{facility location} no MIP completo (A e B) e o fluxo agregado no estágio
 restrito (C). O gap mediano de A caiu de \gapOldA{} para \gapNewA{} e o de B de \gapOldB{} para
 \gapNewB{}, principalmente pelo limite inferior, cuja variação mediana foi de \boundMedianA{}. No método C, a
-diferença média de FO por tarefa em relação à execução anterior foi de \foMeanC{}, e a distância de C para A passou, na mediana por tarefa, de \cOverAMedianOld{} para
+média geométrica da diferença de FO por tarefa em relação à execução anterior foi de \foMeanC{}, e a distância de C para A passou, na mediana por tarefa, de \cOverAMedianOld{} para
 \cOverAMedianNew{}. A telemetria, ligada pela primeira vez em produção, mostra que o limite praticamente se
 estabiliza cedo e que a incumbente continua melhorando até o fim do tempo. O setup (f2) segue dominando a
 função objetivo.
@@ -116,7 +124,8 @@ Como targets, instâncias, pesos e tempos são os mesmos, os valores de FO são 
   \small
   \resizebox{\textwidth}{!}{\input{generated/tab_comparacao_fo.tex}}
   \caption{Diferença relativa da FO, $(\mathrm{novo}-\mathrm{antigo})/\mathrm{antigo}$, por tarefa. Negativo
-  é melhora. ``Igual'' usa tolerância de $0{,}01\%$. Intervalo por \emph{bootstrap} (4000 reamostragens).}
+  é melhora. ``Igual'' usa tolerância de $0{,}01\%$. A média é geométrica (média das razões em escala
+  logarítmica), com intervalo por \emph{bootstrap} (4000 reamostragens).}
   \label{tab:comparacao-fo}
 \end{table}
 
@@ -127,18 +136,20 @@ Como targets, instâncias, pesos e tempos são os mesmos, os valores de FO são 
   \label{fig:comparacao-gap}
 \end{figure}
 
-\paragraph{Leitura.} O gap de A caiu em \gapDownA{} das tarefas e o de B em \gapDownB{}. A FO melhorou em
-\foBetterA{} das tarefas de A, mas a mediana da melhora é pequena (\foMedianA{}): na tarefa típica a solução é
-quase a mesma e o que mudou foi o limite. A média (\foMeanA{}) é maior que a mediana porque há uma cauda de
-tarefas com melhora grande. Há também piora em 21\% das tarefas de A e 19\% das de B. Em C a melhora é grande e
-generalizada (mediana \foMedianC{}).
+\paragraph{Leitura.} O gap de A caiu em \gapDownA{} das tarefas e o de B em \gapDownB{}. A média geométrica da
+diferença de FO foi de \foMeanA{} em A e \foMeanB{} em B, com mediana pequena (\foMedianA{} em A): na tarefa
+típica a solução quase não mudou, e o que mudou foi o limite. As contagens de ``melhorou'' e ``piorou'' incluem o
+ruído de repetição. Mais informativa é a assimetria das diferenças grandes: em A, \foBetterFiveA{} das tarefas
+melhoraram mais de 5\% e \foWorseFiveA{} pioraram mais de 5\% (em B, \foBetterFiveB{} e \foWorseFiveB{}; em C,
+\foBetterFiveC{} e \foWorseFiveC{}). Sem efeito do método, as duas frações seriam parecidas.
 
-\subsection{Controle de reprodutibilidade}
+\subsection{O que pode ser atribuído ao ruído}
 
-O estágio restrito de B tem a mesma configuração nas duas execuções (a reformulação não o atinge e o fluxo
-agregado não está ligado em B). Nas \controlTasks{} tarefas, ele deu a mesma FO (diferença abaixo de $0{,}01\%$)
-em \controlEqual{} delas, apesar de terminar por limite de tempo. Isso indica que as diferenças observadas entre
-as execuções não são ruído de repetição.
+Repetir uma tarefa não reproduz o resultado do MIP completo. A medida está na Seção~\ref{sec:ruido}: com o mesmo
+modelo e a mesma partida, a FO final difere mais de 5\% em \noiseFoAboveFive{} das tarefas, enquanto o limite
+inferior quase não muda (diferença mediana de \noiseBoundMedian{}). Por isso a queda do gap e a alta do limite,
+que são grandes e aparecem em quase todas as tarefas, são efeito da formulação; já a FO de uma tarefa isolada,
+melhor ou pior, não permite concluir nada.
 
 \subsection{Validade do facility location}
 
@@ -252,7 +263,8 @@ $\mathrm{FO}\,(1-\mathrm{gap})$ pode diferir em até 1,5\% do limite do estágio
   \scriptsize
   \input{generated/tab_pareada_todas.tex}
   \caption{Comparação pareada nas \nCommon{} tarefas presentes nos três experimentos: diferença relativa
-  $(\mathrm{FO}_1-\mathrm{FO}_2)/\mathrm{FO}_2$; negativo indica o primeiro melhor.}
+  $(\mathrm{FO}_1-\mathrm{FO}_2)/\mathrm{FO}_2$; negativo indica o primeiro melhor. A média aritmética das
+  razões é puxada para cima pelo ruído; a última coluna traz a média geométrica.}
   \label{tab:pareada}
 \end{table}
 
@@ -266,7 +278,7 @@ $\mathrm{FO}\,(1-\mathrm{gap})$ pode diferir em até 1,5\% do limite do estágio
 
 \begin{itemize}[leftmargin=*]
   \item \textbf{A e B não se distinguem:} A é melhor em 52\% das tarefas, mediana $-0{,}01\%$, média
-  $+0{,}42\%$ com intervalo que inclui zero.
+  $+0{,}42\%$ com intervalo que inclui zero. A média geométrica, menos sensível ao ruído, é $-0{,}03\%$.
   \item \textbf{A e B continuam melhores que C,} em 88\% das tarefas, com mediana de $-8\%$ e média de $-13\%$.
   Em 14 a 15/11 a diferença era muito maior (C ficava \cOverAMedianOld{} acima de A na mediana, contra
   \cOverAMedianNew{} agora). Em média, C está \cOverAMeanNew{} acima de A (antes \cOverAMeanOld{}).
@@ -341,7 +353,8 @@ custo total.
 \end{table}
 
 O estágio restrito de B continua partindo de uma solução fraca (FO média \startMeanB{}, contra \finalMeanB{} ao
-final), porque nada mudou nele. O fluxo agregado, que melhorou o estágio restrito de C, não foi testado ali.
+final), porque nada mudou nele. O fluxo agregado, que melhorou o estágio restrito de C, foi testado ali na
+execução seguinte (Seção~\ref{sec:fluxo-b}).
 
 \section{Gap}
 
@@ -473,13 +486,84 @@ O f2 responde por \fTwoShareNew{} do valor da FO em A (\fTwoShareOld{} em 14 a 1
 \shareLambdaFTwo{} das tarefas e, no pior período, tem desvio \ratioWorstFTwo{} vezes o maior dos outros. A
 reformulação melhorou o limite sem mudar essa estrutura.
 
+\section{Execução de 28/11: fluxo agregado no estágio restrito de B}
+\label{sec:fluxo-b}
+
+Uma execução posterior (28 a 29/11, commit \texttt{b1d17c6}, mesmos targets, 900 de 900 tarefas) repetiu o
+método B de 25/11 mudando só \texttt{aggregated\_flow = true}, que atinge o estágio restrito.
+
+\begin{table}[H]
+  \centering
+  \small
+  \resizebox{\textwidth}{!}{\input{generated/tab_fluxob_resultado.tex}}
+  \caption{Resultado final.}
+  \label{tab:fluxob-resultado}
+\end{table}
+
+Não há efeito no resultado: a média geométrica da diferença de FO entre B com e sem o fluxo é \flowFinal{}
+\flowFinalInterval{}, e a diferença média de gap é de \flowGapPoints{} ponto percentual
+\flowGapPointsInterval{}. Contra A, a diferença é \flowVsA{} \flowVsAInterval{}.
+
+\subsection{O estágio restrito}
+
+\begin{table}[H]
+  \centering
+  \small
+  \resizebox{\textwidth}{!}{\input{generated/tab_fluxob_estagio.tex}}
+  \caption{Estágio restrito de B nas duas execuções.}
+  \label{tab:fluxob-estagio}
+\end{table}
+
+Com um terço das variáveis, o estágio restrito deu o mesmo valor em \stageIdentical{} das tarefas e melhorou em
+\stageBetter{}, com ganho mediano de \stageBetterGain{} nelas (média geométrica de \stageGeometric{} no total). Em
+180~s o estágio acrescenta pouco à solução do PSO, que é determinístico entre execuções: a FO média é \psoMean{} no
+PSO, \stageMeanOld{} depois do estágio sem o fluxo e \stageMeanNew{} com ele, contra \finalMeanOld{} ao final do MIP.
+
+\subsection{O MIP apaga a diferença de partida}
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_fluxob_trajetoria.tex}
+  \caption{Média geométrica da diferença da incumbente, com o fluxo contra sem ele. ``Partida mudou'' são as
+  \nChangedStart{} tarefas em que o estágio restrito deu outro valor.}
+  \label{tab:fluxob-trajetoria}
+\end{table}
+
+Nas \nChangedStart{} tarefas em que a partida mudou, a vantagem era de \changedStart{} na primeira incumbente,
+\changedEighteen{} aos 1800~s e \changedFinal{} no final, sem diferença distinguível de zero.
+
+\subsection{Ruído entre execuções}
+\label{sec:ruido}
+
+Em \nSameStart{} tarefas o estágio restrito deu o mesmo valor nas duas execuções. Nelas o MIP completo é o mesmo
+modelo e a primeira incumbente é igual em \sameFirstIncumbent{}. As diferenças abaixo são, portanto, de repetição.
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{generated/tab_ruido.tex}
+  \caption{Diferenças absolutas entre as duas execuções nas \nSameStart{} tarefas com a mesma partida.}
+  \label{tab:ruido}
+\end{table}
+
+A FO final difere mais de 1\% em \noiseFoAboveOne{} dessas tarefas e mais de 5\% em \noiseFoAboveFive{}; é igual
+(tolerância de $0{,}01\%$) em apenas \noiseFoIdentical{}. As trajetórias coincidem em \noiseSameEighteen{} das
+tarefas aos 1800~s e em \noiseSameTwentyFour{} aos 2400~s, mas só em \noiseSameThirty{} aos 3000~s. A busca parece
+seguir o mesmo caminho, e o ponto em que o \emph{polishing} e o limite de tempo a interrompem depende da
+velocidade, que varia entre execuções (nós processados). É a explicação mais provável, não uma medida direta.
+
+\paragraph{Consequências.} Comparações entre execuções devem usar muitas tarefas e a média geométrica. Com 900
+tarefas e uma execução de cada, o intervalo de 95\% é de cerca de $\pm 0{,}6\%$ na FO, e efeitos menores não são
+detectáveis.
+
 \section{Conclusões e pontos em aberto}
 
 \begin{enumerate}[leftmargin=*]
   \item O \emph{facility location} reduziu o gap mediano de \gapOldA{} para \gapNewA{} em A e de \gapOldB{} para
-  \gapNewB{} em B, principalmente pelo limite. A diferença média de FO por tarefa foi de \foMeanA{} em A e
-  \foMeanB{} em B.
-  \item O fluxo agregado reduziu a FO de C (diferença média por tarefa de \foMeanC{}) e aproximou C de A.
+  \gapNewB{} em B, principalmente pelo limite. A média geométrica da diferença de FO por tarefa foi de \foMeanA{} em A
+  e \foMeanB{} em B.
+  \item O fluxo agregado reduziu a FO de C (média geométrica da diferença por tarefa de \foMeanC{}) e aproximou C de A.
   \item PSO + MIP e matheurística + MIP continuam equivalentes.
   \item O limite se estabiliza cedo e a incumbente melhora até o fim.
   \item O gap restante é de \combinedGapMedian{} mesmo com a melhor solução e o melhor limite conhecidos.
@@ -488,10 +572,9 @@ reformulação melhorou o limite sem mudar essa estrutura.
 
 \paragraph{Próximos passos.}
 \begin{itemize}[leftmargin=*]
-  \item Rodar o método B com o fluxo agregado no estágio restrito (experimento
-  \texttt{matheuristic\_mip\_\allowbreak polish\_fl\_\allowbreak flow}), que muda uma única opção em relação a B desta
-  execução.
-  \item Medir se o tempo gasto antes do MIP (sobretudo o PSO) compensa.
+  \item O fluxo agregado no estágio restrito de B foi testado e não mudou o resultado final.
+  \item Medir se o tempo gasto antes do MIP (sobretudo o PSO) compensa, já que a diferença de partida desaparece
+  ao longo do MIP.
   \item Rever a calibração do target de f2 e o termo $\lambda=\max_{j,t}$.
   \item Rodar $\alpha=0{,}01$, ainda não executado, e a classe de 30 clientes.
   \item Investigar a rejeição da tarefa ausente em C.

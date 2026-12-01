@@ -25,6 +25,7 @@
 \input{generated/numbers_bound.tex}
 \input{generated/numbers_ganho.tex}
 \input{../completo/generated/numbers_comparacao.tex}
+\input{../completo/generated/numbers_fluxob.tex}
 
 \newcommand{\FO}{\mathrm{FO}}
 
@@ -38,6 +39,10 @@
 \emergencystretch=2em
 
 \maketitle
+
+\noindent\textbf{Revisão de 30/11.} Repetir uma tarefa não reproduz o resultado do MIP, o que a primeira versão
+não considerava (Seção~\ref{sec:ruido}). As conclusões agregadas se mantêm; contagens por tarefa incluem ruído.
+Foi acrescentada a execução de 28/11, com o fluxo agregado no método B.
 
 \begin{abstract}
 \sloppy
@@ -89,7 +94,8 @@ formulação (e a telemetria foi ligada):
   produzida, \emph{em que período} ela é produzida, e só permite isso se houver setup naquele período. Não muda
   a solução ótima; muda o quanto o CPLEX consegue provar.
   \item \textbf{C: fluxo agregado.} No modelo restrito, em vez de registrar a carga de cada produto em cada
-  trecho da rota, registra-se só a carga total. O modelo fica menor e equivalente.
+  trecho da rota, registra-se só a carga total. O modelo fica menor e equivalente. Numa execução posterior ele foi
+ligado também no método B (Seção~\ref{sec:fluxo-b}).
 \end{itemize}
 
 \begin{table}[H]
@@ -108,8 +114,9 @@ formulação (e a telemetria foi ligada):
   \label{tab:comparacao-fo}
 \end{table}
 
-\paragraph{Como ler.} Na segunda tabela, ``Melhorou'' é a fração de tarefas em que a FO nova é menor. A mediana
-é a tarefa típica e a média inclui os casos extremos. Em A e B a tarefa típica quase não muda de FO (mediana de
+\paragraph{Como ler.} Na segunda tabela, ``Melhorou'' é a fração de tarefas em que a FO nova é menor, e inclui o
+ruído de repetição (Seção~\ref{sec:ruido}). A mediana é a tarefa típica; a média geométrica resume todas as
+tarefas sem ser puxada pelo ruído. Em A e B a tarefa típica quase não muda de FO (mediana de
 \foMedianA{} em A), mas o gap cai muito, porque o limite subiu. Em C a solução melhora bastante (mediana de
 \foMedianC{}).
 
@@ -194,11 +201,11 @@ cerca de \sePaired{} ponto percentual, contra \seUnpaired{} sem parear.
 
 \paragraph{Como ler as colunas.} ``1º melhor'' é a fração de tarefas com $d<0$. O intervalo de 95\% vem de
 \emph{bootstrap} (4000 reamostragens com reposição). Se o intervalo contém zero, os dados não distinguem os dois
-métodos.
+métodos. A última coluna é a média geométrica, que o ruído de repetição não puxa para cima.
 
 \begin{itemize}[leftmargin=*]
   \item \emph{A contra B}: A é melhor em 52\% das tarefas, média $+0{,}42\%$ com intervalo
-  [$-0{,}22\%$; $+1{,}08\%$], que contém zero. Não se distinguem.
+  [$-0{,}22\%$; $+1{,}08\%$], que contém zero; a média geométrica é $-0{,}03\%$. Não se distinguem.
   \item \emph{A contra C} e \emph{B contra C}: os métodos com MIP são melhores em 88\% das tarefas, com mediana
   de cerca de $-8\%$ e média de $-13\%$, intervalos inteiros abaixo de zero.
 \end{itemize}
@@ -299,7 +306,8 @@ O setup (f2) responde por cerca de 90\% da FO nos três métodos, como na execu�
 \end{table}
 
 O MIP melhora a solução inicial em 41\% em média (mediana \gainMedian{}, máximo \gainMax{}). O estágio restrito
-de B não mudou nesta execução e continua fraco; o fluxo agregado ainda não foi testado nele.
+de B não mudou nesta execução e continua fraco; o fluxo agregado foi testado nele depois
+(Seção~\ref{sec:fluxo-b}).
 
 \section{Frente (ii): desempenho do gap}
 
@@ -373,6 +381,45 @@ perto do valor final e quase não sobe. Os registros param em 3000~s, quando com
 preto é o final. Como a incumbente continuava melhorando, é provável que parte do gap restante venha dela, mas
 isso não foi testado.
 
+\section{Execução de 28/11: o fluxo agregado também no método B}
+\label{sec:fluxo-b}
+
+Na execução de 25/11, analisada nas seções anteriores, o fluxo agregado foi ligado \emph{só no método C}. O
+método B também tem um estágio restrito (180~s), que gera a partida do MIP completo e continuou com a carga por
+produto. Uma execução posterior, de 28 a 29/11, repetiu \emph{o método B} mudando só isso: ligou o fluxo agregado
+no estágio restrito dele. O método C não foi executado de novo. Esta seção compara os dois resultados de B.
+
+\begin{table}[H]
+  \centering
+  \small
+  \resizebox{\textwidth}{!}{\input{../completo/generated/tab_fluxob_resultado.tex}}
+  \caption{Método B sem e com o fluxo agregado no estágio restrito.}
+  \label{tab:fluxob}
+\end{table}
+
+O resultado final não mudou: média geométrica da diferença de FO de \flowFinal{} \flowFinalInterval{}. O estágio
+restrito deu o mesmo valor em \stageIdentical{} das tarefas e melhorou em \stageBetter{}. Onde a partida melhorou
+(\changedStart{} na primeira incumbente), a vantagem foi desaparecendo até \changedFinal{} no final.
+
+\section{Quanto o resultado varia ao repetir}
+\label{sec:ruido}
+
+A execução de 28/11 também permite medir o quanto um resultado muda ao ser repetido. Nela, \nSameStart{} tarefas
+do método B receberam a mesma partida da execução de 25/11 e
+resolveram o mesmo modelo. Mesmo assim a FO final saiu igual em apenas \noiseFoIdentical{} delas.
+
+\begin{table}[H]
+  \centering
+  \small
+  \input{../completo/generated/tab_ruido.tex}
+  \caption{Diferenças absolutas entre as duas execuções, com a mesma partida.}
+  \label{tab:ruido}
+\end{table}
+
+\paragraph{Como ler.} A coluna P90 diz que em 10\% das tarefas a diferença é maior que o valor mostrado. A FO
+típica varia pouco (\noiseFoMedian{}), mas passa de 5\% em \noiseFoAboveFive{} das tarefas. O limite inferior quase
+não varia. Por isso uma tarefa isolada não permite dizer que um método é melhor; só o conjunto permite.
+
 \section{Conclusões}
 
 \begin{enumerate}[leftmargin=*]
@@ -387,7 +434,7 @@ isso não foi testado.
 
 \paragraph{O que explorar a seguir.}
 \begin{itemize}[leftmargin=*]
-  \item Rodar B com o fluxo agregado no estágio restrito.
+  \item O fluxo agregado em B já foi testado e não mudou o resultado final.
   \item Medir se o tempo gasto antes do MIP compensa.
   \item Rever a calibração do target de f2 e o termo $\lambda=\max_{j,t}$.
   \item Rodar $\alpha=0{,}01$ e a classe de 30 clientes.
