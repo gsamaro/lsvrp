@@ -10,5 +10,5 @@ module load mpich/4.1.1-gcc-9.4.0
 
 cd $PBS_O_WORKDIR
 
-# 5C of the base model only; the other experiments run on memshort.
+# 5C of the base model only; the other experiments have their own scripts.
 mpirun poetry run python -m mpi4py.futures main.py --experiments base_mip_5c

@@ -358,11 +358,12 @@ def test_only_the_named_experiments_run_and_in_the_configured_order():
 
 
 def test_the_queue_scripts_split_the_configured_experiments():
-    """5C on paralela, the rest on memshort: each experiment in exactly one script."""
+    """One queue script per experiment: submitting all of them never runs one twice."""
     root = Path(__file__).resolve().parents[1]
     configured = json.loads((root / "config" / "config.json").read_text())["experiments"]
     submitted = []
-    for script in ("script_paralela_5c.sh", "script_memshort.sh"):
+    for script in ("script_paralela_5c.sh", "script_paralela_10c.sh",
+                   "script_memshort.sh", "script_memlong.sh"):
         text = (root / script).read_text().replace("\\\n", " ")
         submitted += re.search(r"--experiments\s+(\S+)", text).group(1).split(",")
 
