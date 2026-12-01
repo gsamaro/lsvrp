@@ -170,19 +170,70 @@
   },
   "experiments": [
     {
-      "name": "matheuristic_mip_polish_fl_flow",
+      "name": "base_mip_5c",
       "overrides": {
+        "instance": {
+          "files": ["DATA_PRP_5C"]
+        },
         "solver": {
           "method": "GUROBY",
-          "facility_location": "echelon",
-          "aggregated_flow": true,
-          "polishing": {
-            "after_seconds": 3000
-          },
-          "matheuristic": {
-            "enabled": true,
-            "use_as": "exact_start"
-          }
+          "alphas": [0.01, 0.99],
+          "aggregate_vehicles": false,
+          "symmetric_routes": false,
+          "first_need_setup_cuts": false,
+          "strengthened_bounds": false,
+          "visit_delivery_bounds": false
+        }
+      }
+    },
+    {
+      "name": "base_mip_10c",
+      "overrides": {
+        "instance": {
+          "files": ["DATA_PRP_10C"]
+        },
+        "solver": {
+          "method": "GUROBY",
+          "alphas": [0.01, 0.99],
+          "aggregate_vehicles": false,
+          "symmetric_routes": false,
+          "first_need_setup_cuts": false,
+          "strengthened_bounds": false,
+          "visit_delivery_bounds": false
+        }
+      }
+    },
+    {
+      "name": "base_mip_20c_a001",
+      "overrides": {
+        "instance": {
+          "files": ["DATA_PRP_20C"]
+        },
+        "solver": {
+          "method": "GUROBY",
+          "alphas": [0.01],
+          "aggregate_vehicles": false,
+          "symmetric_routes": false,
+          "first_need_setup_cuts": false,
+          "strengthened_bounds": false,
+          "visit_delivery_bounds": false
+        }
+      }
+    },
+    {
+      "name": "base_mip_20c_a099",
+      "overrides": {
+        "instance": {
+          "files": ["DATA_PRP_20C"]
+        },
+        "solver": {
+          "method": "GUROBY",
+          "alphas": [0.99],
+          "aggregate_vehicles": false,
+          "symmetric_routes": false,
+          "first_need_setup_cuts": false,
+          "strengthened_bounds": false,
+          "visit_delivery_bounds": false
         }
       }
     }

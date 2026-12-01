@@ -315,38 +315,38 @@ def test_replace_installs_a_normalized_copy(monkeypatch):
     assert Config.get_nested("solver", "objective_scale") == 1.0
 
 
-def test_production_config_declares_one_experiment_on_the_base():
+def test_production_config_declares_the_base_formulation_experiments():
     configured = Config.normalize(_valid_config())
 
     names = [item["name"] for item in configured["experiments"]]
-    assert names == ["matheuristic_mip_polish_fl_flow"]
+    assert names == ["base_mip_5c", "base_mip_10c", "base_mip_20c_a001", "base_mip_20c_a099"]
     assert configured["solver"]["total_time_budget"] is True
     assert configured["solver"]["threadsLimit"] == 1
-    assert configured["solver"]["aggregate_vehicles"] is True
-    # Second production run: undirected routes, f1 out of the goal criterion.
-    assert configured["solver"]["symmetric_routes"] is True
     assert configured["solver"]["goal_programming"]["optimize_f1"] is False
-    assert configured["instance"]["files"] == ["DATA_PRP_20C"]
 
 
-def test_production_experiment_adds_the_aggregated_flow_to_the_facility_location_run(monkeypatch):
-    """Method B of the run of 25/11 plus one option: the aggregated flow of the restricted stage."""
+def test_each_base_experiment_runs_the_initial_formulation(monkeypatch):
+    """Vehicle-indexed MIP alone: no later reformulation, heuristic or polishing."""
     monkeypatch.setattr(Config, "_data", Config.normalize(_valid_config()))
-    assert Config.get_nested("solver", "facility_location") == "none"
-    assert Config.get_nested("solver", "aggregated_flow") is False
+    resolved = dict(Config.experiments())
 
-    ((name, config),) = Config.experiments()
-    solver = config["solver"]
-    assert name == "matheuristic_mip_polish_fl_flow"
-    assert solver["facility_location"] == "echelon"
-    assert solver["aggregated_flow"] is True
-    assert solver["method"] == "GUROBY"
-    assert solver["polishing"]["after_seconds"] == 3000
-    # the rest of the matheuristic comes from the base: same stages as the earlier runs
-    mat = solver["matheuristic"]
-    assert mat["enabled"] is True and mat["start"] == "pso" and mat["use_as"] == "exact_start"
-    assert mat["tsp"]["time_limit"] == 10 and mat["route_improvement"]["enabled"] is False
-    assert mat["restricted"]["time_limit"] == 180
+    sizes = {"base_mip_5c": ("DATA_PRP_5C", [0.01, 0.99]),
+             "base_mip_10c": ("DATA_PRP_10C", [0.01, 0.99]),
+             "base_mip_20c_a001": ("DATA_PRP_20C", [0.01]),
+             "base_mip_20c_a099": ("DATA_PRP_20C", [0.99])}
+    for name, (folder, alphas) in sizes.items():
+        config, solver = resolved[name], resolved[name]["solver"]
+        assert config["instance"]["files"] == [folder]
+        assert solver["alphas"] == alphas
+        assert solver["method"] == "GUROBY" and solver["timeLimit"] == 3600
+        for option in ("aggregate_vehicles", "symmetric_routes", "first_need_setup_cuts",
+                       "strengthened_bounds", "visit_delivery_bounds", "coelho_inequalities",
+                       "aggregated_flow"):
+            assert solver[option] is False, (name, option)
+        assert solver["facility_location"] == "none"
+        assert solver["matheuristic"]["enabled"] is False
+        assert solver["polishing"]["after_seconds"] is None
+        assert solver["symmetry_breaking"]["hc1"] is False
 
 
 def _generation(**changes):

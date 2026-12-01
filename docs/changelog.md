@@ -8,6 +8,7 @@
 
 ### New
 
+- Configured the runs of the initial formulation (`config/config.json`): `base_mip_5c`, `base_mip_10c` (`alpha` 0.01 and 0.99), `base_mip_20c_a001` and `base_mip_20c_a099`. Vehicle-indexed MIP alone, without PSO, matheuristic, polishing, aggregation, symmetric routes, facility location, aggregated flow, first-need inequalities, strengthened bounds or delivery bounds per visit; f1 stays out of the criterion (with the minimum production constraint) and the objective stays scaled. 20C runs last because tasks without any solution leave an experiment incomplete.
 - Added `solver.visit_delivery_bounds` (default `true`). With `false` (only without symmetric routes) the model has no `Q <= bound * visit`; the product flow conservation already forbids deliveries without a visit, so the optimum is the same (`tests/test_base_formulation.py`). While `true` the option stays out of the fingerprint.
 - Added `solver.alphas` (default `null`): the list of `alpha` values of an experiment. While `null` the run uses `constants.ALPHA` and the option stays out of the fingerprint, so earlier experiments and targets keep theirs (checked against the fingerprint recorded by the run of 28/11). Before this, the values came only from the constant, which the fingerprint does not see: changing it and resubmitting skipped a finished experiment. Tests in `tests/test_experiment_alphas.py`.
 
