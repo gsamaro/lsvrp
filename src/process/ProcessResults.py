@@ -36,7 +36,14 @@ def getResults(
     OBJ_BOUND,
     NEW_TARGETS,
     log=None,
+    no_solution=None,
 ):
+    """Write one row per period and the variables of a task.
+
+    ``no_solution`` (``{"status", "best_bound"}``) marks a task that ended without a
+    solution as a result: one row per period, objective, gap and costs empty.
+    """
+
     def _log_no_solution_results():
         if not log:
             return
@@ -86,6 +93,18 @@ def getResults(
     n = len(f1)
     if n == 0:
         _log_no_solution_results()
+    solution_status = "solution"
+    best_bound = OBJ_BOUND
+    totals = {"X": X, "I": I, "Y": Y, "Q": Q}
+    totals = {name: float(np.sum(value)) for name, value in totals.items()}
+    if n == 0 and no_solution:
+        n = int(data["num_periods"])
+        solution_status = "no_solution"
+        best_bound = no_solution["best_bound"]
+        FO = GAP = float("nan")
+        f1, f2, f3, f4, f5 = ([float("nan")] * n for _ in range(5))
+        cprod, csetup = f1, f2
+        totals = dict.fromkeys(totals, float("nan"))
 
     p_cols = {}
     for j in range(5):
@@ -115,10 +134,10 @@ def getResults(
             "f5": [float(x) for x in f5],
             **p_cols,
             "epsilon": [float(EPSILON) if EPSILON is not None else np.nan] * n,
-            "total_production": [float(np.sum(X))] * n,
-            "total_inventory": [float(np.sum(I))] * n,
-            "total_setup": [float(np.sum(Y))] * n,
-            "total_delivered": [float(np.sum(Q))] * n,
+            "total_production": [totals["X"]] * n,
+            "total_inventory": [totals["I"]] * n,
+            "total_setup": [totals["Y"]] * n,
+            "total_delivered": [totals["Q"]] * n,
             "csetup": [float(x) for x in csetup],
             "cprod": [float(x) for x in cprod],
         }
@@ -141,6 +160,10 @@ def getResults(
     df_aux["new_f5_target"] = [_get_new_target(t, "f5_target") for t in range(n)]
 
     df_aux["hash_row"] = _build_hash_rows(file_name_hash, list(range(n)))
+    df_aux["solution_status"] = [solution_status] * n
+    df_aux["best_bound"] = [
+        float(best_bound) if best_bound is not None else np.nan
+    ] * n
 
     excel_base_name = f"{file_name_hash[:6]}_fobs"
     excel_path = os.path.join(dir, f"{excel_base_name}.xlsx")
@@ -244,7 +267,9 @@ def getResults(
                     )
 
     # P[t][j]
-    if not P:
+    if solution_status == "no_solution":
+        P = []  # no deviations to record; zeros would read as goals met
+    elif not P:
         P = np.zeros((data["num_periods"], 5))
     for t in range(len(P)):
         for j in range(len(P[t])):

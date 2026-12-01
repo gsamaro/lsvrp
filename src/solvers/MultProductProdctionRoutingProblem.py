@@ -1372,6 +1372,24 @@ class MultProductProdctionRoutingProblem:
         ]
         return tuple(result)
 
+    def no_solution_record(self):
+        """Status and bound of a MIP that reached the time limit without a solution.
+
+        That is a result of the experiment, written as such. ``None`` when there is a
+        solution or the solve ended for another reason (memory, infeasibility), which
+        stays a missing task.
+        """
+        if self.solCount:
+            return None
+        details = getattr(self.model, "solve_details", None)
+        status = str(getattr(details, "status", ""))
+        if "time limit" not in status.lower():
+            return None
+        bound = self.objBound
+        if bound is None or not np.isfinite(bound) or abs(bound) >= 1e70:
+            bound = float("nan")  # CPLEX has no bound yet (root LP unfinished)
+        return {"status": status, "best_bound": float(bound)}
+
     def _f1_deviation(self, t):
         """Deviation of f1 above its target in period ``t``.
 

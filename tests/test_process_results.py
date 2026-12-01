@@ -14,7 +14,7 @@ EXCEL_COLUMNS = [
     "total_inventory", "total_setup", "total_delivered", "csetup", "cprod",
     "instancia", "clientes", "produtos", "veiculos", "periodos", "seeds",
     "classe", "new_f1_target", "new_f2_target", "new_f3_target",
-    "new_f4_target", "new_f5_target", "hash_row",
+    "new_f4_target", "new_f5_target", "hash_row", "solution_status", "best_bound",
 ]
 
 
@@ -143,3 +143,24 @@ def test_get_results_preserves_excel_and_parquet_contract(tmp_path):
     ]
     assert len(parquet_df) == 19
     assert set(parquet_df["var"]) == {"Z", "X", "Y", "I", "R", "Q", "P"}
+
+
+def test_a_task_without_solution_is_a_result_with_one_row_per_period(tmp_path):
+    record = {"status": "time limit exceeded", "best_bound": 0.25}
+
+    getResults(
+        _data(num_periods=2), tmp_path, [], [], [], [], [], [], [], 0, 0, 3600.0,
+        None, 0, 0, 0, 0, None, no_solution=record,
+    )
+
+    excel_path, parquet_path = _generated_paths(tmp_path)
+    frame = pd.read_excel(excel_path, engine="openpyxl")
+    assert list(frame.columns) == EXCEL_COLUMNS
+    assert frame["time"].tolist() == [0, 1]
+    assert frame["solution_status"].tolist() == ["no_solution"] * 2
+    assert frame["best_bound"].tolist() == [0.25, 0.25]
+    assert frame["solver_time"].tolist() == [3600.0, 3600.0]
+    # nothing of a solution is reported: empty, never zero
+    for column in ("FO", "gap", "f1", "f2", "f5", "p2", "total_production", "total_setup"):
+        assert frame[column].isna().all(), column
+    assert pd.read_parquet(parquet_path).empty

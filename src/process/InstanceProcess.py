@@ -164,6 +164,16 @@ class InstanceProcess:
                     ),
                     telemetry.get("mip_events", []),
                 )
+            no_solution = (
+                instance.no_solution_record()
+                if not SOL_COUNT and hasattr(instance, "no_solution_record")
+                else None
+            )
+            if no_solution:
+                self.log.warning(
+                    f"Sem solução ({no_solution['status']}): {data.get('file')} "
+                    f"weight={data.get('weight')} alpha={data.get('alpha')}"
+                )
             getResults(
                 data,
                 self.output,
@@ -184,6 +194,7 @@ class InstanceProcess:
                 OBJ_BOUND,
                 NEW_TARGETS,
                 log=self.log,
+                no_solution=no_solution,
             )
             artifacts = (
                 instance.get_artifacts() if hasattr(instance, "get_artifacts") else None

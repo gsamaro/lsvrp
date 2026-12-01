@@ -115,3 +115,31 @@ def test_the_bounds_cannot_be_turned_off_with_undirected_routes():
                 }
             }
         )
+
+
+@pytest.mark.parametrize(
+    "solutions, status, bound, expected",
+    [
+        (0, "time limit exceeded", 0.5, 0.5),
+        (0, "time limit exceeded", -1e75, None),  # root LP unfinished: no bound
+        (1, "time limit exceeded", 0.5, False),
+        (0, "out of memory", 0.5, False),
+        (0, "integer infeasible", 0.5, False),
+    ],
+)
+def test_only_a_time_limit_without_solution_is_recorded_as_a_result(
+    solutions, status, bound, expected
+):
+    solver = MPPRP.__new__(MPPRP)
+    solver.solCount, solver.objBound = solutions, bound
+    solver.model = Mock()
+    solver.model.solve_details.status = status
+
+    record = solver.no_solution_record()
+
+    if expected is False:
+        assert record is None
+    elif expected is None:
+        assert record["best_bound"] != record["best_bound"]
+    else:
+        assert record == {"status": status, "best_bound": expected}
