@@ -42,6 +42,8 @@ class Config:
             "first_need_setup_cuts": True,
             "facility_location": "none",
             "aggregated_flow": False,
+            "alphas": None,
+            "visit_delivery_bounds": True,
             "objective_scale": 1.0,
             "total_time_budget": False,
             "polishing": {"after_seconds": None},
@@ -267,6 +269,15 @@ class Config:
             solver["first_need_setup_cuts"], "config.solver.first_need_setup_cuts"
         )
         cls._validate_bool(solver["aggregated_flow"], "config.solver.aggregated_flow")
+        cls._validate_alphas(solver["alphas"])
+        cls._validate_bool(
+            solver["visit_delivery_bounds"], "config.solver.visit_delivery_bounds"
+        )
+        if solver["symmetric_routes"] and not solver["visit_delivery_bounds"]:
+            raise ValueError(
+                "config.solver.visit_delivery_bounds=false só vale com "
+                "config.solver.symmetric_routes=false"
+            )
         if solver["facility_location"] not in {"none", "echelon", "customer"}:
             raise ValueError(
                 "config.solver.facility_location deve ser none, echelon ou customer"
@@ -576,6 +587,27 @@ class Config:
         ):
             raise ValueError(f"{prefix}.lp.time_limit deve ser um número positivo (segundos)")
         cls._validate_path(generation["output"], f"{prefix}.output")
+
+    @staticmethod
+    def _validate_alphas(value):
+        """``None`` (use ``constants.ALPHA``) or distinct numbers in ``[0, 1]``."""
+        if value is None:
+            return
+        if (
+            not isinstance(value, list)
+            or not value
+            or any(
+                isinstance(alpha, bool)
+                or not isinstance(alpha, (int, float))
+                or not 0 <= alpha <= 1
+                for alpha in value
+            )
+            or len(set(value)) != len(value)
+        ):
+            raise ValueError(
+                "config.solver.alphas deve ser null ou uma lista de valores distintos "
+                "entre 0 e 1"
+            )
 
     @staticmethod
     def _validate_bool(value, path):

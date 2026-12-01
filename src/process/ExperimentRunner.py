@@ -82,7 +82,12 @@ def experiment_fingerprint(config, targets_hash=None):
     if isinstance(solver, dict):
         # Options added later are left out while off: the fingerprint of every earlier
         # run (and of its targets) stays unchanged.
-        off = {"facility_location": "none", "aggregated_flow": False}
+        off = {
+            "facility_location": "none",
+            "aggregated_flow": False,
+            "alphas": None,
+            "visit_delivery_bounds": True,
+        }
         payload["solver"] = {k: v for k, v in solver.items() if off.get(k, object()) != v or k not in off}
     if targets_hash is not None:
         payload = {**payload, "targets_sha256": targets_hash}

@@ -55,6 +55,10 @@ class WorkerProcess:
             return WEIGHTS_TARGET
         return WEIGHTS_OPTIMIZE
 
+    def _resolve_alphas(self):
+        """``solver.alphas`` of the experiment, or ``constants.ALPHA`` when unset."""
+        return Config.get_nested("solver", "alphas") or ALPHA
+
     def _available_mpi_workers(self):
         pbs_np = os.environ.get("PBS_NP")
         if pbs_np:
@@ -119,7 +123,7 @@ class WorkerProcess:
 
     def count_tasks(self, instancies):
         """Tasks ``run_parallel`` would create for ``instancies`` (instance x weight x alpha)."""
-        return len(instancies) * len(self._resolve_weights()) * len(ALPHA)
+        return len(instancies) * len(self._resolve_weights()) * len(self._resolve_alphas())
 
     def create_executor(self, total_tasks):
         """One ``MPIPoolExecutor`` to be shared by every experiment of a job.
@@ -134,11 +138,12 @@ class WorkerProcess:
         self.log.info(">> Iniciando processamento paralelo.")
         self._ensure_targets_loaded()
         weights = self._resolve_weights()
+        alphas = self._resolve_alphas()
         tasks = []
         task_number = 1
         for instancie in instancies:
             for weight in weights:
-                for alpha in ALPHA:
+                for alpha in alphas:
                     tasks.append(
                         {
                             "log": self.log,

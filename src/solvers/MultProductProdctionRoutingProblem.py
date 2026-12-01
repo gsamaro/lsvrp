@@ -1135,6 +1135,14 @@ class MultProductProdctionRoutingProblem:
                 self.model.add_constraint(r12 <= 1, ctname=f"EQ_12_k_{k}_t_{t}")
 
     def createVehicleVisitDeliveryBounds(self):
+        """Delivery bounds per visit (``solver.visit_delivery_bounds``, default on).
+
+        ``sum_p q <= C * visit`` and ``q <= bound * visit``. The flow conservation of the
+        indexed model already forbids deliveries without a visit, so turning them off
+        keeps the optimum and gives the initial formulation.
+        """
+        if not Config.get_nested("solver", "visit_delivery_bounds", default=True):
+            return False
         for v in range(self.v_model):
             for i in range(1, self.i):
                 for t in range(self.t):

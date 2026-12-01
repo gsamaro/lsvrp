@@ -6,6 +6,11 @@
 
 - `validate_targets` took the number of periods from the instance name. `PRP1_C5_P2_V1_T2_S1.dat` has three periods, so a multiobjective run of `DATA_PRP_5C` would stop before starting, and a job with several experiments would run none of them. The check now uses the number declared in the file.
 
+### New
+
+- Added `solver.visit_delivery_bounds` (default `true`). With `false` (only without symmetric routes) the model has no `Q <= bound * visit`; the product flow conservation already forbids deliveries without a visit, so the optimum is the same (`tests/test_base_formulation.py`). While `true` the option stays out of the fingerprint.
+- Added `solver.alphas` (default `null`): the list of `alpha` values of an experiment. While `null` the run uses `constants.ALPHA` and the option stays out of the fingerprint, so earlier experiments and targets keep theirs (checked against the fingerprint recorded by the run of 28/11). Before this, the values came only from the constant, which the fingerprint does not see: changing it and resubmitting skipped a finished experiment. Tests in `tests/test_experiment_alphas.py`.
+
 ## 2026-11-30
 
 ### Fixes
