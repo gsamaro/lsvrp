@@ -645,7 +645,7 @@ def generate_performance_weights(
             for h, r in zip(df["weight_hash"].unique(), df["weight_label"].unique())
         }
         mapping_lines = ["Hash map current:"]
-        for h, w in hash_map.items():
+        for h, w in sorted(hash_map.items(), key=lambda item: _weight_key(item[1])):
             mapping_lines.append(
                 f"{w}: {df.loc[df['weight_hash']==h, 'weight'].iloc[0]}"
             )

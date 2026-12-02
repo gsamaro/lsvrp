@@ -1,3 +1,4 @@
+import ast
 from pathlib import Path
 import pandas as pd
 from typing import Any
@@ -10,6 +11,30 @@ EXCLUDED_WEIGHTS = [
     "[0, 0, 0, 1, 0]",
     "[0, 0, 0, 0, 1]",
 ]
+
+# Position gives the number: the first vector is $w_{1}$. This is the mapping of the
+# weight table in the paper; append new vectors at the end so no label changes.
+LABELLED_WEIGHTS = [
+    (0.3, 0.3, 0.1, 0.2, 0.1),
+    (0.25, 0.25, 0.25, 0.125, 0.125),
+    (0.3, 0.3, 0.1, 0.1, 0.2),
+    (0.2, 0.5, 0.1, 0.1, 0.1),
+    (0.35, 0.35, 0.1, 0.1, 0.1),
+    (0.2, 0.2, 0.2, 0.2, 0.2),
+]
+
+
+def weight_label(weight: str) -> str:
+    """Label of a weight vector as stored in the results, e.g. ``"[0.2, 0.5, ...]"``.
+
+    A vector outside ``LABELLED_WEIGHTS`` is labelled with its own values, so it
+    never takes the number of another one.
+    """
+    # Rounded because older results carry float noise (0.30000000000000004).
+    vector = tuple(round(float(value), 6) for value in ast.literal_eval(weight))
+    if vector in LABELLED_WEIGHTS:
+        return rf"$w_{{{LABELLED_WEIGHTS.index(vector) + 1}}}$"
+    return "$(" + ", ".join(f"{value:g}" for value in vector) + ")$"
 
 
 def read_results_df() -> pd.DataFrame:
@@ -25,14 +50,7 @@ def read_results_df() -> pd.DataFrame:
     #TODO: Remover de ter todos os resultados completos.
     df = df.query("clientes <= 20")
 
-    # map weight_hash -> label
-    hash_list = df["weight_hash"].unique()
-
-    def make_weight_hash_map_from_list(hash_list, start_at=1):
-        return {h: rf"$w_{{{i}}}$" for i, h in enumerate(hash_list, start=start_at)}
-
-    hash_map = make_weight_hash_map_from_list(hash_list)
-    df["weight_label"] = df["weight_hash"].map(hash_map).fillna(df["weight_hash"])
+    df["weight_label"] = df["weight"].map(weight_label)
 
     # compute relative deviations for FOBs when source columns exist
     for i in range(1, 6):
