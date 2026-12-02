@@ -27,8 +27,9 @@ Esse bloco pertence a `solver`. Os limites são positivos, finitos, expressos em
 | `legacy` | uma partícula de genes zero com o decodificador antigo (comportamento anterior) |
 | `decoder` (padrão) | uma partícula de genes `-20` com o decodificador configurado em `solver.pso.decoder`: entregas "na hora" e produção mínima |
 | `pso` | o melhor da execução do PSO configurado (sem chamar o exato); sem solução, cai em `decoder` |
+| `none` | nenhuma: o estágio restrito é resolvido sem MIP start, apenas com os arcos da ordem do TSP. Sem incumbente dentro do limite, o estágio não devolve solução e `final` registra a ausência |
 
-Em qualquer modo a solução é reordenada pela ordem do TSP e auditada antes de ser usada.
+Nos demais modos a solução é reordenada pela ordem do TSP e auditada antes de ser usada. Com `none` o PSO não é instanciado e nem o decodificador é chamado; é a matheurística sem nenhum componente do PSO.
 
 | `use_as` | `solver.method` | Resultado |
 | --- | --- | --- |

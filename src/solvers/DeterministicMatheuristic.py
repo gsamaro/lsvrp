@@ -57,8 +57,13 @@ class DeterministicMatheuristic:
         decodes a particle of strongly negative genes with the configured PSO
         decoder, i.e. just-in-time deliveries and no extra production. ``pso`` runs
         the PSO and starts from its best particle, falling back to ``decoder``.
+        ``none`` builds no solution: the restricted stage is solved without a MIP
+        start and the stage returns nothing when the solver finds no incumbent.
         """
         mode = self.settings["start"]
+        if mode == "none":
+            self.log.info(">> Estágio restrito sem solução inicial (start=none)")
+            return None
         compact = None
         if mode == "pso":
             compact = self._pso_start()

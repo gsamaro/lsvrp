@@ -98,7 +98,7 @@ def _matheuristic(data):
 
 def test_config_defaults_and_validation_for_the_start():
     assert Config.normalize({})["solver"]["matheuristic"]["start"] == "decoder"
-    for value in ("legacy", "decoder", "pso"):
+    for value in ("legacy", "decoder", "pso", "none"):
         configured = Config.normalize({"solver": {"matheuristic": {"start": value}}})
         assert configured["solver"]["matheuristic"]["start"] == value
     with pytest.raises(ValueError, match="matheuristic.start"):
@@ -146,6 +146,38 @@ def test_pso_start_falls_back_to_the_decoder_without_a_pso_solution(monkeypatch)
     values = wrapper._constructive_start()
     assert values is not None
     wrapper._pso_start.assert_called_once()
+
+
+def test_none_start_builds_no_solution_and_uses_no_pso_component(monkeypatch):
+    _config(monkeypatch, start="none")
+    wrapper = _matheuristic(_data())
+    wrapper._pso_start = Mock()
+    heuristic = Mock()
+    monkeypatch.setattr(
+        "src.solvers.DeterministicMatheuristic.FeasibleParticleHeuristic", heuristic
+    )
+    assert wrapper._constructive_start() is None
+    wrapper._pso_start.assert_not_called()
+    heuristic.assert_not_called()
+
+
+def test_none_start_solves_the_restricted_stage_without_a_seed(monkeypatch):
+    _config(monkeypatch, start="none")
+    monkeypatch.setattr(
+        "src.solvers.DeterministicMatheuristic.solve_tsp",
+        lambda *args, **kwargs: {
+            "order": [0, 1, 2, 3, 4, 5, 0],
+            "u": np.zeros((6, 6)),
+        },
+    )
+    wrapper = DeterministicMatheuristic(_data(), "/tmp", Mock())
+    wrapper._stage = Mock(return_value=None)
+    wrapper.settings["route_improvement"]["enabled"] = False
+    wrapper.solver(numThreads=1)
+    wrapper._stage.assert_called_once()
+    name, seed = wrapper._stage.call_args.args[:2]
+    assert name == "restricted" and seed is None
+    assert wrapper.best is None and wrapper.selected_stage is None
 
 
 # ---------------------------------------------------------- numerical residue

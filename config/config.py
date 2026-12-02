@@ -361,9 +361,9 @@ class Config:
             mat["route_improvement"]["enabled"],
             "config.solver.matheuristic.route_improvement.enabled",
         )
-        if mat["start"] not in {"legacy", "decoder", "pso"}:
+        if mat["start"] not in {"legacy", "decoder", "pso", "none"}:
             raise ValueError(
-                "config.solver.matheuristic.start deve ser legacy, decoder ou pso"
+                "config.solver.matheuristic.start deve ser legacy, decoder, pso ou none"
             )
         if not isinstance(mat["use_as"], str) or mat["use_as"] not in {
             "final",
