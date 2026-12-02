@@ -520,6 +520,15 @@ class Config:
             "first_need_setup_cuts",
         ):
             cls._validate_bool(formulation[key], f"{prefix}.formulation.{key}")
+        # Optional and absent from the defaults, so the fingerprint of the targets
+        # already generated does not change.
+        visit_bounds = formulation.get("visit_delivery_bounds", True)
+        cls._validate_bool(visit_bounds, f"{prefix}.formulation.visit_delivery_bounds")
+        if formulation["symmetric_routes"] and not visit_bounds:
+            raise ValueError(
+                f"{prefix}.formulation.visit_delivery_bounds=false só vale com "
+                f"{prefix}.formulation.symmetric_routes=false"
+            )
         if formulation["symmetric_routes"] and not formulation["aggregate_vehicles"]:
             raise ValueError(
                 f"{prefix}.formulation.symmetric_routes exige "

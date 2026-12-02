@@ -73,6 +73,10 @@ def job(tmp_path, monkeypatch):
     snapshot = Config.snapshot()
     snapshot["instance"]["dir"] = f"{data}/"
     snapshot["workers"]["num"] = 1
+    # config.json may point the block at any formulation; the tests use the default one.
+    snapshot["target_generation"]["formulation"] = dict(
+        Config.normalize({})["target_generation"]["formulation"]
+    )
     snapshot["target_generation"]["instance"]["files"] = [
         "DATA_PRP_5C",
         "DATA_PRP_10C",
@@ -290,3 +294,33 @@ def test_a_task_failure_is_reported_instead_of_raised(job, monkeypatch):
     )
 
     assert "falha simulada" in result["error"]
+
+
+REINFORCED = {"aggregate_vehicles": True, "symmetric_routes": True, "strengthened_bounds": True,
+              "coelho_inequalities": False, "symmetry_breaking_hc1": False,
+              "first_need_setup_cuts": True}
+
+
+def _settings(formulation):
+    settings = Config.normalize({})["target_generation"]
+    settings["instance"]["dir"] = "./data/"
+    settings["formulation"] = dict(formulation)
+    return settings
+
+
+def test_the_reinforced_targets_keep_the_fingerprint_they_were_generated_with():
+    """out/target/targets.xlsx of 2026-11-12: a different hash would move it aside."""
+    effective = generation.effective_config(_settings(REINFORCED))
+
+    assert effective["solver"]["visit_delivery_bounds"] is True
+    assert generation.experiment_fingerprint(effective).startswith("0f3b0299789aa23d")
+
+
+def test_the_initial_formulation_reaches_the_lp_of_the_targets():
+    formulation = {**{key: False for key in REINFORCED}, "visit_delivery_bounds": False}
+    solver = generation.effective_config(_settings(formulation))["solver"]
+
+    for option in ("aggregate_vehicles", "symmetric_routes", "strengthened_bounds",
+                   "first_need_setup_cuts", "visit_delivery_bounds", "coelho_inequalities"):
+        assert solver[option] is False, option
+    assert solver["multiobjective"] is False

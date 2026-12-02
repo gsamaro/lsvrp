@@ -378,7 +378,10 @@ def test_target_generation_defaults_cover_the_requested_scope_and_method():
     "change, message",
     [
         ({"instance.files": []}, "instance.files"),
-        ({"formulation.aggregate_vehicles": False}, "symmetric_routes exige"),
+        ({"formulation.symmetric_routes": True, "formulation.visit_delivery_bounds": True,
+          "formulation.aggregate_vehicles": False}, "symmetric_routes exige"),
+        ({"formulation.symmetric_routes": True, "formulation.visit_delivery_bounds": False},
+         "visit_delivery_bounds=false só vale"),
         ({"formulation.coelho_inequalities": "sim"}, "booleano"),
         ({"relaxation.target_use_relaxation": False}, "target_use_relaxation"),
         ({"weights": [[1, 0, 0, 0, 0]] * 5}, "weights"),

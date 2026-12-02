@@ -80,6 +80,7 @@ def effective_config(settings):
                 "strengthened_bounds": formulation["strengthened_bounds"],
                 "coelho_inequalities": formulation["coelho_inequalities"],
                 "first_need_setup_cuts": formulation["first_need_setup_cuts"],
+                "visit_delivery_bounds": formulation.get("visit_delivery_bounds", True),
                 "symmetry_breaking": {"hc1": formulation["symmetry_breaking_hc1"]},
             },
             "relaxed_solution": {

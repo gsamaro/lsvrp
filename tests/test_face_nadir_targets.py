@@ -225,6 +225,8 @@ def _generation_config(symmetric=True):
     from src.process.TargetGenerationProcess import effective_config, generation_settings
 
     settings = generation_settings(Config)
+    # config.json may point the block at any formulation; start from the default one.
+    settings["formulation"] = dict(Config.normalize({})["target_generation"]["formulation"])
     settings["formulation"]["symmetric_routes"] = symmetric
     settings["formulation"]["aggregate_vehicles"] = True
     return effective_config(settings)
@@ -299,3 +301,26 @@ def test_directed_and_symmetric_models_both_build_targets(restore_config):
     assert directed["features"]["symmetric_routes"] is False
     for k in range(3):
         assert symmetric["z"][k] == pytest.approx(directed["z"][k], rel=1e-6, abs=1e-6)
+
+
+@cplex
+@pytest.mark.cplex_integration
+def test_the_initial_formulation_builds_targets_without_any_reinforcement(restore_config):
+    """Vehicle-indexed LP of the base-model goals (config.json, out/target_base/)."""
+    from src.process.TargetGenerationProcess import effective_config, generation_settings
+
+    settings = generation_settings(Config)
+    settings["formulation"] = {
+        key: False for key in Config.normalize({})["target_generation"]["formulation"]
+    }
+    settings["formulation"]["visit_delivery_bounds"] = False
+    Config.replace(effective_config(settings))
+
+    result = compute_instance_lps(INSTANCE, WEIGHTS)
+
+    features = result["features"]
+    for option in ("aggregate_vehicles", "symmetric_routes", "strengthened_bounds",
+                   "first_need_setup_cuts", "visit_delivery_bounds", "coelho_inequalities"):
+        assert features[option] is False, option
+    off_diagonal = ~np.isnan(result["face_minima"])
+    assert np.all(result["face_minima"][off_diagonal] <= result["vertex"][off_diagonal] + 1e-4)
