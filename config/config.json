@@ -236,6 +236,54 @@
           "visit_delivery_bounds": false
         }
       }
+    },
+    {
+      "name": "pso_5c",
+      "overrides": {
+        "instance": {
+          "files": ["DATA_PRP_5C"]
+        },
+        "solver": {
+          "method": "PSO",
+          "pso": {
+            "time_limit": 3600,
+            "use_as_mip_start": false,
+            "return_heuristic_result_without_cplex": true
+          }
+        }
+      }
+    },
+    {
+      "name": "pso_10c",
+      "overrides": {
+        "instance": {
+          "files": ["DATA_PRP_10C"]
+        },
+        "solver": {
+          "method": "PSO",
+          "pso": {
+            "time_limit": 3600,
+            "use_as_mip_start": false,
+            "return_heuristic_result_without_cplex": true
+          }
+        }
+      }
+    },
+    {
+      "name": "pso_20c",
+      "overrides": {
+        "instance": {
+          "files": ["DATA_PRP_20C"]
+        },
+        "solver": {
+          "method": "PSO",
+          "pso": {
+            "time_limit": 3600,
+            "use_as_mip_start": false,
+            "return_heuristic_result_without_cplex": true
+          }
+        }
+      }
     }
   ]
 }

@@ -319,10 +319,29 @@ def test_production_config_declares_the_base_formulation_experiments():
     configured = Config.normalize(_valid_config())
 
     names = [item["name"] for item in configured["experiments"]]
-    assert names == ["base_mip_5c", "base_mip_10c", "base_mip_20c_a001", "base_mip_20c_a099"]
+    assert names == ["base_mip_5c", "base_mip_10c", "base_mip_20c_a001", "base_mip_20c_a099",
+                     "pso_5c", "pso_10c", "pso_20c"]
     assert configured["solver"]["total_time_budget"] is True
     assert configured["solver"]["threadsLimit"] == 1
     assert configured["solver"]["goal_programming"]["optimize_f1"] is False
+
+
+def test_the_pso_experiments_run_the_pso_alone(monkeypatch):
+    """No matheuristic and no CPLEX call, neither as exact solver nor for bounds."""
+    monkeypatch.setattr(Config, "_data", Config.normalize(_valid_config()))
+    resolved = dict(Config.experiments())
+
+    for size in (5, 10, 20):
+        solver = resolved[f"pso_{size}c"]["solver"]
+        assert resolved[f"pso_{size}c"]["instance"]["files"] == [f"DATA_PRP_{size}C"]
+        assert solver["method"] == "PSO"
+        assert solver["matheuristic"]["enabled"] is False
+        assert solver["pso"]["return_heuristic_result_without_cplex"] is True
+        assert solver["pso"]["use_as_mip_start"] is False
+        assert solver["pso"]["lot_sizing_bounds"]["enabled"] is False
+        assert solver["pso"]["time_limit"] == 3600
+        assert solver["goal_programming"]["optimize_f1"] is False
+        assert resolved[f"pso_{size}c"]["postprocessing"]["output"] == "./out/target/"
 
 
 def test_each_base_experiment_runs_the_initial_formulation(monkeypatch):
