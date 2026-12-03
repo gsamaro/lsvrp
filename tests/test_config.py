@@ -323,7 +323,7 @@ def test_production_config_declares_the_base_formulation_experiments():
     assert names == ["base_mip_5c", "base_mip_10c", "base_mip_20c_a001", "base_mip_20c_a099",
                      "pso_5c", "pso_10c", "pso_20c",
                      "pso_5c_a001", "pso_10c_a001", "pso_20c_a001",
-                     "mip_agg_20c", "mip_sym_20c", "mip_fl_20c", "mip_fl_cuts_20c",
+                     "mip_agg_20c", "mip_sym_20c", "mip_fl_20c",
                      "pso_mip_20c", "matheuristic_mip_20c", "matheuristic_pure_20c",
                      "base_cuts_20c_a001", "base_cuts_20c_a099"]
     assert configured["solver"]["total_time_budget"] is True
@@ -366,7 +366,7 @@ def test_the_pso_experiments_cover_both_alphas_once(monkeypatch):
 def _comparison(monkeypatch):
     monkeypatch.setattr(Config, "_data", Config.normalize(_valid_config()))
     resolved = dict(Config.experiments())
-    names = ["mip_agg_20c", "mip_sym_20c", "mip_fl_20c", "mip_fl_cuts_20c",
+    names = ["mip_agg_20c", "mip_sym_20c", "mip_fl_20c",
              "pso_mip_20c", "matheuristic_mip_20c", "matheuristic_pure_20c"]
     for name in names:
         config, solver = resolved[name], resolved[name]["solver"]
@@ -376,6 +376,8 @@ def _comparison(monkeypatch):
         assert solver["threadsLimit"] == 1 and solver["polishing"]["after_seconds"] is None, name
         assert solver["goal_programming"]["optimize_f1"] is False, name
         assert solver["coelho_inequalities"] is False and solver["aggregated_flow"] is False, name
+        for key in ("strengthened_bounds", "first_need_setup_cuts", "visit_delivery_bounds"):
+            assert solver[key] is True, (name, key)
     return {name: resolved[name]["solver"] for name in names}
 
 
@@ -387,18 +389,16 @@ def _formulation(solver):
 def test_the_mip_experiments_add_one_reformulation_at_a_time(monkeypatch):
     solvers = _comparison(monkeypatch)
 
-    assert _formulation(solvers["mip_agg_20c"]) == (True, False, "none", False, False)
-    assert solvers["mip_agg_20c"]["visit_delivery_bounds"] is False
-    assert _formulation(solvers["mip_sym_20c"]) == (True, True, "none", False, False)
-    assert _formulation(solvers["mip_fl_20c"]) == (True, True, "echelon", False, False)
-    assert _formulation(solvers["mip_fl_cuts_20c"]) == (True, True, "echelon", True, True)
-    for name in ("mip_agg_20c", "mip_sym_20c", "mip_fl_20c", "mip_fl_cuts_20c"):
+    assert _formulation(solvers["mip_agg_20c"]) == (True, False, "none", True, True)
+    assert _formulation(solvers["mip_sym_20c"]) == (True, True, "none", True, True)
+    assert _formulation(solvers["mip_fl_20c"]) == (True, True, "echelon", True, True)
+    for name in ("mip_agg_20c", "mip_sym_20c", "mip_fl_20c"):
         assert solvers[name]["method"] == "GUROBY" and solvers[name]["matheuristic"]["enabled"] is False
 
 
 def test_the_hybrids_use_the_best_formulation(monkeypatch):
     solvers = _comparison(monkeypatch)
-    best = _formulation(solvers["mip_fl_cuts_20c"])
+    best = _formulation(solvers["mip_fl_20c"])
 
     pso, mat = solvers["pso_mip_20c"], solvers["matheuristic_mip_20c"]
     assert _formulation(pso) == best and _formulation(mat) == best

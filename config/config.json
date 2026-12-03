@@ -352,9 +352,9 @@
           "method": "GUROBY",
           "aggregate_vehicles": true,
           "symmetric_routes": false,
-          "visit_delivery_bounds": false,
-          "strengthened_bounds": false,
-          "first_need_setup_cuts": false
+          "visit_delivery_bounds": true,
+          "strengthened_bounds": true,
+          "first_need_setup_cuts": true
         }
       }
     },
@@ -374,8 +374,9 @@
           "method": "GUROBY",
           "aggregate_vehicles": true,
           "symmetric_routes": true,
-          "strengthened_bounds": false,
-          "first_need_setup_cuts": false
+          "strengthened_bounds": true,
+          "first_need_setup_cuts": true,
+          "visit_delivery_bounds": true
         }
       }
     },
@@ -396,30 +397,9 @@
           "aggregate_vehicles": true,
           "symmetric_routes": true,
           "facility_location": "echelon",
-          "strengthened_bounds": false,
-          "first_need_setup_cuts": false
-        }
-      }
-    },
-    {
-      "name": "mip_fl_cuts_20c",
-      "overrides": {
-        "instance": {
-          "files": [
-            "DATA_PRP_20C"
-          ]
-        },
-        "solver": {
-          "alphas": [
-            0.01,
-            0.99
-          ],
-          "method": "GUROBY",
-          "aggregate_vehicles": true,
-          "symmetric_routes": true,
-          "facility_location": "echelon",
           "strengthened_bounds": true,
-          "first_need_setup_cuts": true
+          "first_need_setup_cuts": true,
+          "visit_delivery_bounds": true
         }
       }
     },
@@ -502,9 +482,9 @@
           "method": "GUROBY",
           "aggregate_vehicles": true,
           "symmetric_routes": false,
-          "visit_delivery_bounds": false,
-          "strengthened_bounds": false,
-          "first_need_setup_cuts": false,
+          "visit_delivery_bounds": true,
+          "strengthened_bounds": true,
+          "first_need_setup_cuts": true,
           "matheuristic": {
             "enabled": true,
             "use_as": "final",
