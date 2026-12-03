@@ -522,6 +522,48 @@
           }
         }
       }
+    },
+    {
+      "name": "base_cuts_20c_a001",
+      "overrides": {
+        "instance": {
+          "files": [
+            "DATA_PRP_20C"
+          ]
+        },
+        "solver": {
+          "method": "GUROBY",
+          "alphas": [
+            0.01
+          ],
+          "aggregate_vehicles": false,
+          "symmetric_routes": false,
+          "first_need_setup_cuts": true,
+          "strengthened_bounds": true,
+          "visit_delivery_bounds": true
+        }
+      }
+    },
+    {
+      "name": "base_cuts_20c_a099",
+      "overrides": {
+        "instance": {
+          "files": [
+            "DATA_PRP_20C"
+          ]
+        },
+        "solver": {
+          "method": "GUROBY",
+          "alphas": [
+            0.99
+          ],
+          "aggregate_vehicles": false,
+          "symmetric_routes": false,
+          "first_need_setup_cuts": true,
+          "strengthened_bounds": true,
+          "visit_delivery_bounds": true
+        }
+      }
     }
   ]
 }

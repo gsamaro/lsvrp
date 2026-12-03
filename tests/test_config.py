@@ -324,7 +324,8 @@ def test_production_config_declares_the_base_formulation_experiments():
                      "pso_5c", "pso_10c", "pso_20c",
                      "pso_5c_a001", "pso_10c_a001", "pso_20c_a001",
                      "mip_agg_20c", "mip_sym_20c", "mip_fl_20c", "mip_fl_cuts_20c",
-                     "pso_mip_20c", "matheuristic_mip_20c", "matheuristic_pure_20c"]
+                     "pso_mip_20c", "matheuristic_mip_20c", "matheuristic_pure_20c",
+                     "base_cuts_20c_a001", "base_cuts_20c_a099"]
     assert configured["solver"]["total_time_budget"] is True
     assert configured["solver"]["threadsLimit"] == 1
     assert configured["solver"]["goal_programming"]["optimize_f1"] is False
@@ -419,6 +420,20 @@ def test_the_matheuristic_has_no_start_and_improves_the_routes(monkeypatch):
     # The improvement has to fit in the total budget after the restricted stage.
     total = solvers["matheuristic_pure_20c"]["timeLimit"]
     assert pure["tsp"]["time_limit"] + pure["restricted"]["time_limit"] + 30 <= total
+
+
+def test_the_base_model_with_cuts_changes_only_the_three_reinforcements(monkeypatch):
+    monkeypatch.setattr(Config, "_data", Config.normalize(_valid_config()))
+    resolved = dict(Config.experiments())
+    options = ("strengthened_bounds", "first_need_setup_cuts", "visit_delivery_bounds")
+
+    for tag in ("a001", "a099"):
+        base, cuts = resolved[f"base_mip_20c_{tag}"], resolved[f"base_cuts_20c_{tag}"]
+        assert all(cuts["solver"][key] is True and base["solver"][key] is False for key in options)
+        telemetry = {**cuts["solver"]["telemetry"], "experiment_id": f"base_mip_20c_{tag}"}
+        assert {**cuts["solver"], "telemetry": telemetry,
+                **{key: False for key in options}} == base["solver"]
+        assert cuts["instance"]["files"] == base["instance"]["files"]
 
 
 def test_each_base_experiment_runs_the_initial_formulation(monkeypatch):

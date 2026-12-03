@@ -357,6 +357,14 @@ def test_only_the_named_experiments_run_and_in_the_configured_order():
             runner.select_experiments(experiments, wrong)
 
 
+def test_the_par128_scripts_run_32_tasks_on_a_reserved_node():
+    root = Path(__file__).resolve().parents[1]
+    for tag in ("a001", "a099"):
+        text = (root / f"script_par128_base_cuts_{tag}.sh").read_text()
+        assert "#PBS -q par128" in text and "#PBS -l nodes=1:ppn=128" in text
+        assert "mpirun -np 33 poetry run python -m mpi4py.futures" in text
+
+
 def test_the_queue_scripts_split_the_configured_experiments():
     """One queue script per experiment: submitting all of them never runs one twice."""
     root = Path(__file__).resolve().parents[1]
@@ -366,7 +374,8 @@ def test_the_queue_scripts_split_the_configured_experiments():
                    "script_memshort.sh", "script_memlong.sh", "script_paralela_pso.sh",
                    "script_paralela_pso_a001.sh", "script_paralela_matheuristic.sh",
                    "script_memshort_mip1.sh", "script_memshort_mip2.sh",
-                   "script_memshort_hybrid.sh"):
+                   "script_memshort_hybrid.sh", "script_par128_base_cuts_a001.sh",
+                   "script_par128_base_cuts_a099.sh"):
         text = (root / script).read_text().replace("\\\n", " ")
         submitted += re.search(r"--experiments\s+(\S+)", text).group(1).split(",")
 
