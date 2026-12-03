@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import pytest
 
+import constants
 from config.config import Config
 
 
@@ -320,7 +321,8 @@ def test_production_config_declares_the_base_formulation_experiments():
 
     names = [item["name"] for item in configured["experiments"]]
     assert names == ["base_mip_5c", "base_mip_10c", "base_mip_20c_a001", "base_mip_20c_a099",
-                     "pso_5c", "pso_10c", "pso_20c"]
+                     "pso_5c", "pso_10c", "pso_20c",
+                     "pso_5c_a001", "pso_10c_a001", "pso_20c_a001"]
     assert configured["solver"]["total_time_budget"] is True
     assert configured["solver"]["threadsLimit"] == 1
     assert configured["solver"]["goal_programming"]["optimize_f1"] is False
@@ -342,6 +344,20 @@ def test_the_pso_experiments_run_the_pso_alone(monkeypatch):
         assert solver["pso"]["time_limit"] == 3600
         assert solver["goal_programming"]["optimize_f1"] is False
         assert resolved[f"pso_{size}c"]["postprocessing"]["output"] == "./out/target/"
+
+
+def test_the_pso_experiments_cover_both_alphas_once(monkeypatch):
+    """Each size runs alpha 0.99 and 0.01, and the pair differs in nothing else."""
+    monkeypatch.setattr(Config, "_data", Config.normalize(_valid_config()))
+    resolved = dict(Config.experiments())
+
+    for size in (5, 10, 20):
+        first, second = resolved[f"pso_{size}c"], resolved[f"pso_{size}c_a001"]
+        assert first["solver"]["alphas"] is None and constants.ALPHA == [0.99]
+        assert second["solver"]["alphas"] == [0.01]
+        telemetry = {**second["solver"]["telemetry"], "experiment_id": f"pso_{size}c"}
+        assert {**second["solver"], "telemetry": telemetry, "alphas": None} == first["solver"]
+        assert second["instance"]["files"] == first["instance"]["files"]
 
 
 def test_each_base_experiment_runs_the_initial_formulation(monkeypatch):

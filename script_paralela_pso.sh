@@ -10,5 +10,5 @@ module load mpich/4.1.1-gcc-9.4.0
 
 cd $PBS_O_WORKDIR
 
-# PSO alone (no CPLEX) for 5C, 10C and 20C, both alphas.
+# PSO alone (no CPLEX) for 5C, 10C and 20C, alpha 0.99 (constants.ALPHA).
 mpirun poetry run python -m mpi4py.futures main.py --experiments pso_5c,pso_10c,pso_20c

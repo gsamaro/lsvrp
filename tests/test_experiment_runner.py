@@ -363,7 +363,8 @@ def test_the_queue_scripts_split_the_configured_experiments():
     configured = json.loads((root / "config" / "config.json").read_text())["experiments"]
     submitted = []
     for script in ("script_paralela_5c.sh", "script_paralela_10c.sh",
-                   "script_memshort.sh", "script_memlong.sh", "script_paralela_pso.sh"):
+                   "script_memshort.sh", "script_memlong.sh", "script_paralela_pso.sh",
+                   "script_paralela_pso_a001.sh"):
         text = (root / script).read_text().replace("\\\n", " ")
         submitted += re.search(r"--experiments\s+(\S+)", text).group(1).split(",")
 

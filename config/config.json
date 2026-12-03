@@ -284,6 +284,57 @@
           }
         }
       }
+    },
+    {
+      "name": "pso_5c_a001",
+      "overrides": {
+        "instance": {
+          "files": ["DATA_PRP_5C"]
+        },
+        "solver": {
+          "method": "PSO",
+          "alphas": [0.01],
+          "pso": {
+            "time_limit": 3600,
+            "use_as_mip_start": false,
+            "return_heuristic_result_without_cplex": true
+          }
+        }
+      }
+    },
+    {
+      "name": "pso_10c_a001",
+      "overrides": {
+        "instance": {
+          "files": ["DATA_PRP_10C"]
+        },
+        "solver": {
+          "method": "PSO",
+          "alphas": [0.01],
+          "pso": {
+            "time_limit": 3600,
+            "use_as_mip_start": false,
+            "return_heuristic_result_without_cplex": true
+          }
+        }
+      }
+    },
+    {
+      "name": "pso_20c_a001",
+      "overrides": {
+        "instance": {
+          "files": ["DATA_PRP_20C"]
+        },
+        "solver": {
+          "method": "PSO",
+          "alphas": [0.01],
+          "pso": {
+            "time_limit": 3600,
+            "use_as_mip_start": false,
+            "return_heuristic_result_without_cplex": true
+          }
+        }
+      }
     }
   ]
 }
