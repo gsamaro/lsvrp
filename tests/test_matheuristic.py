@@ -415,6 +415,69 @@ def test_coordinator_destinations_and_no_incumbent(
         assert (pso.call_args.kwargs["initial_solution"] is not None) == has_solution
 
 
+@pytest.mark.parametrize(
+    "status, has_incumbent, recorded",
+    [
+        ("time limit exceeded, no integer solution", False, True),
+        ("time limit exceeded", True, False),  # incumbent rejected by the audit
+        ("integer infeasible", False, False),
+    ],
+)
+def test_final_run_without_solution_is_recorded_only_after_a_time_limit(
+    data, configured, status, has_incumbent, recorded
+):
+    configured["solver"]["matheuristic"]["use_as"] = "final"
+    wrapper = DeterministicMatheuristic(data, "/tmp", Mock())
+    wrapper.stages = [
+        {"stage": "tsp", "status": "optimal"},
+        {"stage": "restricted", "status": status, "has_incumbent": has_incumbent},
+    ]
+
+    record = wrapper.no_solution_record()
+
+    if recorded:
+        assert record["status"] == status and np.isnan(record["best_bound"])
+        assert wrapper.getResults()[11] == 0
+    else:
+        assert record is None
+
+
+def test_no_solution_record_is_empty_when_there_is_a_solution(data, configured, variables):
+    configured["solver"]["matheuristic"]["use_as"] = "final"
+    wrapper = DeterministicMatheuristic(data, "/tmp", Mock())
+    wrapper.best = variables
+
+    assert wrapper.no_solution_record() is None
+
+
+def test_exact_start_without_solution_reports_the_bound_of_the_full_mip(
+    data, configured, monkeypatch
+):
+    import src.solvers.DeterministicMatheuristic as module
+
+    configured["solver"]["matheuristic"]["use_as"] = "exact_start"
+    monkeypatch.setattr(
+        module,
+        "solve_tsp",
+        lambda *args: {"order": [0, 1, 2, 0], "u": np.eye(3), "cache_hit": False},
+    )
+    wrapper = DeterministicMatheuristic(data, "/tmp", Mock())
+    wrapper._constructive_start = Mock(return_value=None)
+    wrapper._stage = Mock(return_value=None)
+    target = Mock()
+    target.getResults.return_value = build_results_from_variables(
+        ProblemData.from_map(data), {}, 0, 1.0, solution_count=0
+    )
+    target.no_solution_record.return_value = {"status": "time limit", "best_bound": 0.5}
+    monkeypatch.setattr(
+        module, "MultProductProdctionRoutingProblem", Mock(return_value=target)
+    )
+
+    wrapper.solver(timeLimit=4, numThreads=1)
+
+    assert wrapper.no_solution_record() == {"status": "time limit", "best_bound": 0.5}
+
+
 def test_stage3_transport_tradeoff_uses_configured_score(
     data, variables, configured, monkeypatch
 ):

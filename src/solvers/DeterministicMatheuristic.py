@@ -38,6 +38,7 @@ class DeterministicMatheuristic:
         self.order, self.best, self.destination = None, None, None
         self.selected_stage, self.time = None, 0.0
         self.final_results = None
+        self._destination_no_solution = None
         self.destination_telemetry = {}
         self.destination_offset = 0.0
         self._num_threads = None
@@ -339,6 +340,12 @@ class DeterministicMatheuristic:
                     telemetry = self.destination.get_telemetry()
                     if isinstance(telemetry, dict):
                         self.destination_telemetry = telemetry
+                if not result[11] and hasattr(self.destination, "no_solution_record"):
+                    # Read before terminate(): status and valid bound of the full MIP.
+                    record = self.destination.no_solution_record()
+                    self._destination_no_solution = (
+                        record if isinstance(record, dict) else None
+                    )
                 candidate_score, costs, report = (
                     None,
                     None,
@@ -407,6 +414,29 @@ class DeterministicMatheuristic:
         self.time = time.perf_counter() - started
         for stage in self.stages:
             stage["selected"] = stage["stage"] == self.selected_stage
+
+    def no_solution_record(self):
+        """Status and bound of a task that reached its time limit without a solution.
+
+        Same contract as the exact model: ``None`` when there is a solution or the
+        task ended for another reason (rejected incumbent, memory, infeasibility),
+        which stays a missing task. The bound of the restricted stage belongs to the
+        restricted problem, so none is reported when no full MIP follows it.
+        """
+        if self.best is not None or self.final_results is not None:
+            return None
+        if self.settings["use_as"] != "final":
+            return self._destination_no_solution
+        restricted = next(
+            (stage for stage in self.stages if stage["stage"] == "restricted"), None
+        )
+        if (
+            restricted is None
+            or restricted.get("has_incumbent")
+            or "time limit" not in str(restricted.get("status", "")).lower()
+        ):
+            return None
+        return {"status": restricted["status"], "best_bound": float("nan")}
 
     def getResults(self):
         if self.final_results is not None:
