@@ -335,6 +335,193 @@
           }
         }
       }
+    },
+    {
+      "name": "mip_agg_20c",
+      "overrides": {
+        "instance": {
+          "files": [
+            "DATA_PRP_20C"
+          ]
+        },
+        "solver": {
+          "alphas": [
+            0.01,
+            0.99
+          ],
+          "method": "GUROBY",
+          "aggregate_vehicles": true,
+          "symmetric_routes": false,
+          "visit_delivery_bounds": false,
+          "strengthened_bounds": false,
+          "first_need_setup_cuts": false
+        }
+      }
+    },
+    {
+      "name": "mip_sym_20c",
+      "overrides": {
+        "instance": {
+          "files": [
+            "DATA_PRP_20C"
+          ]
+        },
+        "solver": {
+          "alphas": [
+            0.01,
+            0.99
+          ],
+          "method": "GUROBY",
+          "aggregate_vehicles": true,
+          "symmetric_routes": true,
+          "strengthened_bounds": false,
+          "first_need_setup_cuts": false
+        }
+      }
+    },
+    {
+      "name": "mip_fl_20c",
+      "overrides": {
+        "instance": {
+          "files": [
+            "DATA_PRP_20C"
+          ]
+        },
+        "solver": {
+          "alphas": [
+            0.01,
+            0.99
+          ],
+          "method": "GUROBY",
+          "aggregate_vehicles": true,
+          "symmetric_routes": true,
+          "facility_location": "echelon",
+          "strengthened_bounds": false,
+          "first_need_setup_cuts": false
+        }
+      }
+    },
+    {
+      "name": "mip_fl_cuts_20c",
+      "overrides": {
+        "instance": {
+          "files": [
+            "DATA_PRP_20C"
+          ]
+        },
+        "solver": {
+          "alphas": [
+            0.01,
+            0.99
+          ],
+          "method": "GUROBY",
+          "aggregate_vehicles": true,
+          "symmetric_routes": true,
+          "facility_location": "echelon",
+          "strengthened_bounds": true,
+          "first_need_setup_cuts": true
+        }
+      }
+    },
+    {
+      "name": "pso_mip_20c",
+      "overrides": {
+        "instance": {
+          "files": [
+            "DATA_PRP_20C"
+          ]
+        },
+        "solver": {
+          "alphas": [
+            0.01,
+            0.99
+          ],
+          "method": "PSO",
+          "aggregate_vehicles": true,
+          "symmetric_routes": true,
+          "facility_location": "echelon",
+          "strengthened_bounds": true,
+          "first_need_setup_cuts": true,
+          "pso": {
+            "use_as_mip_start": true,
+            "return_heuristic_result_without_cplex": false
+          }
+        }
+      }
+    },
+    {
+      "name": "matheuristic_mip_20c",
+      "overrides": {
+        "instance": {
+          "files": [
+            "DATA_PRP_20C"
+          ]
+        },
+        "solver": {
+          "alphas": [
+            0.01,
+            0.99
+          ],
+          "method": "GUROBY",
+          "aggregate_vehicles": true,
+          "symmetric_routes": true,
+          "facility_location": "echelon",
+          "strengthened_bounds": true,
+          "first_need_setup_cuts": true,
+          "matheuristic": {
+            "enabled": true,
+            "use_as": "exact_start",
+            "start": "none",
+            "tsp": {
+              "time_limit": 10
+            },
+            "restricted": {
+              "time_limit": 180
+            },
+            "route_improvement": {
+              "enabled": true,
+              "time_limit": 30
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "matheuristic_pure_20c",
+      "overrides": {
+        "instance": {
+          "files": [
+            "DATA_PRP_20C"
+          ]
+        },
+        "solver": {
+          "alphas": [
+            0.01,
+            0.99
+          ],
+          "method": "GUROBY",
+          "aggregate_vehicles": true,
+          "symmetric_routes": false,
+          "visit_delivery_bounds": false,
+          "strengthened_bounds": false,
+          "first_need_setup_cuts": false,
+          "matheuristic": {
+            "enabled": true,
+            "use_as": "final",
+            "start": "none",
+            "tsp": {
+              "time_limit": 10
+            },
+            "restricted": {
+              "time_limit": 3540
+            },
+            "route_improvement": {
+              "enabled": true,
+              "time_limit": 30
+            }
+          }
+        }
+      }
     }
   ]
 }

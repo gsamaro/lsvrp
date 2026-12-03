@@ -322,7 +322,9 @@ def test_production_config_declares_the_base_formulation_experiments():
     names = [item["name"] for item in configured["experiments"]]
     assert names == ["base_mip_5c", "base_mip_10c", "base_mip_20c_a001", "base_mip_20c_a099",
                      "pso_5c", "pso_10c", "pso_20c",
-                     "pso_5c_a001", "pso_10c_a001", "pso_20c_a001"]
+                     "pso_5c_a001", "pso_10c_a001", "pso_20c_a001",
+                     "mip_agg_20c", "mip_sym_20c", "mip_fl_20c", "mip_fl_cuts_20c",
+                     "pso_mip_20c", "matheuristic_mip_20c", "matheuristic_pure_20c"]
     assert configured["solver"]["total_time_budget"] is True
     assert configured["solver"]["threadsLimit"] == 1
     assert configured["solver"]["goal_programming"]["optimize_f1"] is False
@@ -358,6 +360,65 @@ def test_the_pso_experiments_cover_both_alphas_once(monkeypatch):
         telemetry = {**second["solver"]["telemetry"], "experiment_id": f"pso_{size}c"}
         assert {**second["solver"], "telemetry": telemetry, "alphas": None} == first["solver"]
         assert second["instance"]["files"] == first["instance"]["files"]
+
+
+def _comparison(monkeypatch):
+    monkeypatch.setattr(Config, "_data", Config.normalize(_valid_config()))
+    resolved = dict(Config.experiments())
+    names = ["mip_agg_20c", "mip_sym_20c", "mip_fl_20c", "mip_fl_cuts_20c",
+             "pso_mip_20c", "matheuristic_mip_20c", "matheuristic_pure_20c"]
+    for name in names:
+        config, solver = resolved[name], resolved[name]["solver"]
+        assert config["instance"]["files"] == ["DATA_PRP_20C"], name
+        assert solver["alphas"] == [0.01, 0.99], name
+        assert solver["timeLimit"] == 3600 and solver["total_time_budget"] is True, name
+        assert solver["threadsLimit"] == 1 and solver["polishing"]["after_seconds"] is None, name
+        assert solver["goal_programming"]["optimize_f1"] is False, name
+        assert solver["coelho_inequalities"] is False and solver["aggregated_flow"] is False, name
+    return {name: resolved[name]["solver"] for name in names}
+
+
+def _formulation(solver):
+    return tuple(solver[key] for key in ("aggregate_vehicles", "symmetric_routes", "facility_location",
+                                         "strengthened_bounds", "first_need_setup_cuts"))
+
+
+def test_the_mip_experiments_add_one_reformulation_at_a_time(monkeypatch):
+    solvers = _comparison(monkeypatch)
+
+    assert _formulation(solvers["mip_agg_20c"]) == (True, False, "none", False, False)
+    assert solvers["mip_agg_20c"]["visit_delivery_bounds"] is False
+    assert _formulation(solvers["mip_sym_20c"]) == (True, True, "none", False, False)
+    assert _formulation(solvers["mip_fl_20c"]) == (True, True, "echelon", False, False)
+    assert _formulation(solvers["mip_fl_cuts_20c"]) == (True, True, "echelon", True, True)
+    for name in ("mip_agg_20c", "mip_sym_20c", "mip_fl_20c", "mip_fl_cuts_20c"):
+        assert solvers[name]["method"] == "GUROBY" and solvers[name]["matheuristic"]["enabled"] is False
+
+
+def test_the_hybrids_use_the_best_formulation(monkeypatch):
+    solvers = _comparison(monkeypatch)
+    best = _formulation(solvers["mip_fl_cuts_20c"])
+
+    pso, mat = solvers["pso_mip_20c"], solvers["matheuristic_mip_20c"]
+    assert _formulation(pso) == best and _formulation(mat) == best
+    assert pso["method"] == "PSO" and pso["matheuristic"]["enabled"] is False
+    assert pso["pso"]["use_as_mip_start"] is True
+    assert pso["pso"]["return_heuristic_result_without_cplex"] is False
+    assert mat["method"] == "GUROBY" and mat["matheuristic"]["use_as"] == "exact_start"
+
+
+def test_the_matheuristic_has_no_start_and_improves_the_routes(monkeypatch):
+    solvers = _comparison(monkeypatch)
+
+    pure = solvers["matheuristic_pure_20c"]["matheuristic"]
+    hybrid = solvers["matheuristic_mip_20c"]["matheuristic"]
+    for settings in (pure, hybrid):
+        assert settings["enabled"] is True and settings["start"] == "none"
+        assert settings["route_improvement"] == {"enabled": True, "time_limit": 30}
+    assert pure["use_as"] == "final"
+    # The improvement has to fit in the total budget after the restricted stage.
+    total = solvers["matheuristic_pure_20c"]["timeLimit"]
+    assert pure["tsp"]["time_limit"] + pure["restricted"]["time_limit"] + 30 <= total
 
 
 def test_each_base_experiment_runs_the_initial_formulation(monkeypatch):
