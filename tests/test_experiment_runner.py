@@ -375,7 +375,7 @@ def test_the_queue_scripts_split_the_configured_experiments():
                    "script_paralela_pso_a001.sh", "script_paralela_matheuristic.sh",
                    "script_memshort_mip1.sh", "script_memshort_mip2.sh",
                    "script_memshort_hybrid.sh", "script_par128_base_cuts_a001.sh",
-                   "script_par128_base_cuts_a099.sh"):
+                   "script_par128_base_cuts_a099.sh", "script_paralela_base_cuts_10c.sh"):
         text = (root / script).read_text().replace("\\\n", " ")
         submitted += re.search(r"--experiments\s+(\S+)", text).group(1).split(",")
 

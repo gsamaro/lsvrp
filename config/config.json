@@ -544,6 +544,28 @@
           "visit_delivery_bounds": true
         }
       }
+    },
+    {
+      "name": "base_cuts_10c",
+      "overrides": {
+        "instance": {
+          "files": [
+            "DATA_PRP_10C"
+          ]
+        },
+        "solver": {
+          "method": "GUROBY",
+          "alphas": [
+            0.01,
+            0.99
+          ],
+          "aggregate_vehicles": false,
+          "symmetric_routes": false,
+          "first_need_setup_cuts": true,
+          "strengthened_bounds": true,
+          "visit_delivery_bounds": true
+        }
+      }
     }
   ]
 }
